@@ -5,7 +5,7 @@ name: CD
 #   - the version (package.json = apps/mobile/pubspec.yaml) has no tag yet, and
 #   - docs/releases/v<version>.md exists, and
 #   - its sprint is done (0.N.x ships sprint N).
-# If so, it builds the signed release APK and raiko-agent.exe and publishes them as the
+# If so, it builds the signed release APK and the Windows and Linux agents, and publishes them as the
 # GitHub release v<version>, with the notes file as its text. If the version is already
 # released or has no notes, the run ends green without releasing.
 #
@@ -178,9 +178,39 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  agent-linux:
+    name: release agent linux
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Bundle raiko-agent-linux
+        working-directory: tools
+        run: |
+          npm ci
+          npm run bundle:linux
+          node smoke-agent.mjs linux ./dist/raiko-agent-linux
+          cp dist/raiko-agent-linux "../raiko-agent-linux-${{ needs.plan.outputs.tag }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-agent-linux
+          path: raiko-agent-linux-${{ needs.plan.outputs.tag }}
+          if-no-files-found: error
+          retention-days: 3
+
   publish:
     name: publish
-    needs: [plan, apk, agent]
+    needs: [plan, apk, agent, agent-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Declared here, so the repo-level "Workflow permissions" setting does not need to change.
@@ -205,4 +235,5 @@ jobs:
           files: |
             out/raiko-${{ needs.plan.outputs.tag }}.apk
             out/raiko-agent-${{ needs.plan.outputs.tag }}.exe
+            out/raiko-agent-linux-${{ needs.plan.outputs.tag }}
           fail_on_unmatched_files: true

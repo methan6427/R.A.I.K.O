@@ -386,6 +386,14 @@
           "status": "planned",
           "title": "The agent rides out host restarts: backoff, resume, no lost commands",
           "tests": "A command sent while the agent reconnects runs once after it is back; backoff grows and resets."
+        },
+        {
+          "id": "SP05-C06",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "planned",
+          "title": "The agent runs on Linux: a linux-x64 binary with lock, sleep, restart and shutdown",
+          "tests": "agent-platform.test.mjs: Linux commands, fallbacks, refusals, config path and plain connection errors; CI starts the real binary on Ubuntu and sends it a dry-run lock."
         }
       ]
     },

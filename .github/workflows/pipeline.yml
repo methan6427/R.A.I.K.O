@@ -117,6 +117,6 @@ jobs:
             echo
             echo "\`${GITHUB_REF_NAME}\` is on **test** and **review** at \`${BUILT_SHA:0:7}\` ($(git log -1 --format=%s HEAD))."
             echo
-            echo "The debug APK and raiko-agent.exe are in this run's artifacts for three days."
+            echo "The debug APK, raiko-agent.exe and raiko-agent-linux are in this run's artifacts for three days."
             echo "When they work on a real phone and PC, open the review -> main pull request."
           } >> "$GITHUB_STEP_SUMMARY"

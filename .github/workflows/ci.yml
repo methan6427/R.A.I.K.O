@@ -192,6 +192,7 @@ jobs:
         run: |
           npm ci
           npm run bundle
+          node smoke-agent.mjs windows ./dist/raiko-agent.exe
 
       - name: Upload agent
         continue-on-error: true
@@ -199,6 +200,46 @@ jobs:
         with:
           name: raiko-agent-exe
           path: tools/dist/raiko-agent.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  # The Linux agent, built and run on Linux: the smoke test starts the real binary.
+  agent-linux:
+    name: agent linux
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.base-sha == '' && 1 || 0 }}
+
+      - if: inputs.base-sha != ''
+        uses: ./.github/actions/merge-into
+        with:
+          base-sha: ${{ inputs.base-sha }}
+          head-sha: ${{ inputs.head-sha }}
+          message: ${{ inputs.message }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Bundle raiko-agent-linux
+        working-directory: tools
+        run: |
+          npm ci
+          npm run bundle:linux
+          node smoke-agent.mjs linux ./dist/raiko-agent-linux
+
+      - name: Upload Linux agent
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiko-agent-linux
+          path: tools/dist/raiko-agent-linux
           if-no-files-found: error
           retention-days: 3
 

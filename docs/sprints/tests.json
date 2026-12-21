@@ -283,6 +283,60 @@
         "file": "apps/backend/src/database/database.test.ts",
         "name": "the shipped Supabase CA is the 2021 root, and a bad CA file stops startup"
       }
+    ],
+    "SP05-C06": [
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "the agent on Linux"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "tells the backend it is a Linux PC and what it can do"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "reads ~/.config/raiko/config.json, or $XDG_CONFIG_HOME, then the one next to the binary"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "powers off, reboots and suspends through systemctl"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "a refusal is reported in the result, not swallowed"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "lock uses Cinnamon's locker on Mint and loginctl on other desktops"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "a missing program does not crash the agent; every way tried is reported"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "a command still running after the wait counts as started"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "Windows keeps its commands, started without waiting"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "dry run spawns nothing; other systems say plainly what is missing"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "connection errors say what to change, such as wss:// against a plain server"
+      },
+      {
+        "file": "scripts/test/agent-platform.test.mjs",
+        "name": "builds a linux-x64 binary, from Linux or across from Windows"
+      },
+      {
+        "file": "scripts/test/workflows.test.mjs",
+        "name": "the Linux agent is built, started and released"
+      }
     ]
   }
 }

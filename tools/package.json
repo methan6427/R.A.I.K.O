@@ -2,11 +2,12 @@
   "name": "raiko-tools",
   "version": "0.3.0",
   "private": true,
-  "description": "Standalone R.A.I.K.O agent script and bundling tooling.",
+  "description": "Standalone R.A.I.K.O agent (Windows and Linux) and bundling tooling.",
   "type": "module",
   "scripts": {
     "start": "node standalone-agent.mjs",
-    "bundle": "node build.mjs"
+    "bundle": "node build.mjs",
+    "bundle:linux": "node build.mjs --target linux"
   },
   "dependencies": {
     "qrcode-terminal": "^0.12.0",

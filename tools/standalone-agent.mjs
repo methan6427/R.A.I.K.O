@@ -1,26 +1,31 @@
 #!/usr/bin/env node
 /**
- * R.A.I.K.O Standalone Windows Agent
+ * R.A.I.K.O Standalone Agent, for Windows and Linux
  *
- * Setup on any Windows machine with Node.js 18+:
- *   1. Copy this file to the laptop along with a config.json (see config.example.json)
- *   2. Run: npm init -y && npm install ws
- *   3. Run: node standalone-agent.mjs
+ * Run from source with Node.js 18+:  npm install && node standalone-agent.mjs
+ * Or use the bundled binary: raiko-agent.exe (Windows), raiko-agent-linux (Linux).
  *
  * Configuration sources (highest precedence first):
  *   1. Environment variables (RAIKO_BACKEND_WS_URL, RAIKO_AUTH_TOKEN, etc.)
- *   2. config.json next to this script
+ *   2. config.json: on Windows %APPDATA%\R.A.I.K.O\config.json, on Linux
+ *      ~/.config/raiko/config.json, else the one next to the binary or script
  *   3. Built-in defaults
  */
 
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { hostname } from 'node:os';
-import { dirname, join } from 'node:path';
+import { homedir, hostname } from 'node:os';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import qrcode from 'qrcode-terminal';
 import { claimQrPayload, minutesLeft, requestClaimCode } from './claim.mjs';
+import {
+  agentPlatform,
+  configCandidates,
+  explainConnectionError,
+  runAction,
+  supportedCommands,
+} from './agent-platform.mjs';
 
 // ─── Configuration ───────────────────────────────────────────────────────────
 
@@ -31,19 +36,25 @@ const SCRIPT_DIR = process.pkg
   ? dirname(process.execPath)
   : dirname(fileURLToPath(import.meta.url));
 
-// Check AppData first (for installer), then next to exe/script
+const PLATFORM = agentPlatform();
+
+// The per-user config first (the Windows installer writes it), then next to exe/script.
 function getConfigPath() {
-  const appDataDir = process.env.APPDATA;
-  if (appDataDir) {
-    const appDataConfig = join(appDataDir, 'R.A.I.K.O', 'config.json');
+  const candidates = configCandidates({
+    platform: PLATFORM,
+    env: process.env,
+    home: homedir(),
+    scriptDir: SCRIPT_DIR,
+  });
+  for (const candidate of candidates.slice(0, -1)) {
     try {
-      readFileSync(appDataConfig, 'utf8');
-      return appDataConfig;
-    } catch (err) {
-      // Fall through to exe directory
+      readFileSync(candidate, 'utf8');
+      return candidate;
+    } catch {
+      // Try the next place.
     }
   }
-  return join(SCRIPT_DIR, 'config.json');
+  return candidates[candidates.length - 1];
 }
 
 const CONFIG_PATH = getConfigPath();
@@ -112,40 +123,7 @@ async function offerClaimCode() {
 
 // ─── Command Handlers ────────────────────────────────────────────────────────
 
-const COMMANDS = {
-  shutdown:  { cmd: 'shutdown.exe', args: ['/s', '/t', '0', '/f'] },
-  restart:   { cmd: 'shutdown.exe', args: ['/r', '/t', '0', '/f'] },
-  sleep:     { cmd: 'rundll32.exe', args: ['powrprof.dll,SetSuspendState', '0,1,0'] },
-  lock:      { cmd: 'rundll32.exe', args: ['user32.dll,LockWorkStation'] },
-};
-
-function executeCommand(action, args) {
-  if (action === 'open_app') {
-    const appPath = args?.path;
-    if (!appPath) return { status: 'failed', output: 'No app path provided' };
-    if (DRY_RUN) return { status: 'success', output: `[DRY RUN] Would open: ${appPath}` };
-    try {
-      spawn(appPath, args?.args || [], { detached: true, stdio: 'ignore' }).unref();
-      return { status: 'success', output: `Opened ${appPath}` };
-    } catch (e) {
-      return { status: 'failed', output: e.message };
-    }
-  }
-
-  const plan = COMMANDS[action];
-  if (!plan) return { status: 'failed', output: `Unknown command: ${action}` };
-
-  if (DRY_RUN) {
-    return { status: 'success', output: `[DRY RUN] ${plan.cmd} ${plan.args.join(' ')}` };
-  }
-
-  try {
-    spawn(plan.cmd, plan.args, { detached: true, stdio: 'ignore' }).unref();
-    return { status: 'success', output: `Executed ${action}` };
-  } catch (e) {
-    return { status: 'failed', output: e.message };
-  }
-}
+// The commands themselves live in agent-platform.mjs: Windows and Linux differ.
 
 // ─── WebSocket Client ────────────────────────────────────────────────────────
 
@@ -169,8 +147,8 @@ function connect() {
     send('agent.register', {
       agentId: AGENT_ID,
       name: AGENT_NAME,
-      platform: 'windows',
-      supportedCommands: ['shutdown', 'restart', 'sleep', 'lock', 'open_app'],
+      platform: PLATFORM,
+      supportedCommands: supportedCommands(PLATFORM),
     });
 
     clearInterval(heartbeatInterval);
@@ -201,16 +179,16 @@ function connect() {
           const { commandId, action, args } = payload;
           console.log(`[RAIKO] Command received: ${action} (${commandId})`);
 
-          const result = executeCommand(action, args);
-          console.log(`[RAIKO] Result: ${result.status} - ${result.output}`);
-
-          send('command.result', {
-            commandId,
-            agentId: AGENT_ID,
-            action,
-            status: result.status,
-            output: result.output,
-            completedAt: new Date().toISOString(),
+          void runAction(action, args, { platform: PLATFORM, dryRun: DRY_RUN }).then((result) => {
+            console.log(`[RAIKO] Result: ${result.status} - ${result.output}`);
+            send('command.result', {
+              commandId,
+              agentId: AGENT_ID,
+              action,
+              status: result.status,
+              output: result.output,
+              completedAt: new Date().toISOString(),
+            });
           });
           break;
         }
@@ -230,7 +208,7 @@ function connect() {
   });
 
   ws.on('error', (err) => {
-    console.error(`[RAIKO] Connection error: ${err.message}`);
+    console.error(`[RAIKO] Connection error: ${explainConnectionError(err, BACKEND_WS_URL)}`);
   });
 }
 
@@ -244,6 +222,8 @@ console.log('');
 console.log(`  Agent ID : ${AGENT_ID}`);
 console.log(`  Name     : ${AGENT_NAME}`);
 console.log(`  Backend  : ${BACKEND_WS_URL}`);
+console.log(`  Platform : ${PLATFORM}`);
+console.log(`  Config   : ${CONFIG_PATH}`);
 console.log(`  Dry Run  : ${DRY_RUN}`);
 console.log('');
 
@@ -257,6 +237,11 @@ if (BACKEND_WS_URL.includes('CHANGE_ME')) {
   console.error('  On Windows (PowerShell):');
   console.error('    $env:RAIKO_BACKEND_WS_URL="ws://192.168.1.XXX:8080/ws"');
   console.error('    node standalone-agent.mjs');
+  console.error('');
+  console.error('  On Linux:');
+  console.error('    RAIKO_BACKEND_WS_URL=ws://192.168.1.XXX:8080/ws ./raiko-agent-linux');
+  console.error('');
+  console.error(`  Or put "backendWsUrl" in ${CONFIG_PATH}`);
   console.error('');
   process.exit(1);
 }

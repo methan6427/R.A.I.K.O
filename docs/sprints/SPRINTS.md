@@ -11,7 +11,7 @@ and its tests start their name with the ID in brackets (`[SP03-C02] ...`).
 | [SP02](#sp02) | 0.2.1 | Voice and remote power | done | 11/11 |
 | [SP03](#sp03) | 0.3.0 | Pipeline and sprint tracking | done | 8/8 |
 | [SP04](#sp04) | 0.4.0 | Accounts | planned | 0/8 |
-| [SP05](#sp05) | 0.5.0 | Always online | planned | 0/5 |
+| [SP05](#sp05) | 0.5.0 | Always online | planned | 0/6 |
 | [SP06](#sp06) | 0.6.0 | Updates | planned | 0/5 |
 | [SP07](#sp07) | 0.7.0 | RAIKO's own brain | planned | 0/5 |
 | [SP08](#sp08) | 0.8.0 | Remote desktop | planned | 0/4 |
@@ -100,6 +100,7 @@ The backend runs on Supabase Postgres and a free host that keeps WebSockets open
 | SP05-C03 | ci | planned | The backend deploys from main once CD has passed | release.test.mjs: deploy runs only after the release job; a failed deploy leaves the old version serving. | 0 |
 | SP05-C04 | mobile | planned | Apps and agent point at the hosted backend, with a server setting and a connection test | Widget test: a wrong URL shows why it failed; a right one shows connected. | 0 |
 | SP05-C05 | agent | planned | The agent rides out host restarts: backoff, resume, no lost commands | A command sent while the agent reconnects runs once after it is back; backoff grows and resets. | 0 |
+| SP05-C06 | agent | planned | The agent runs on Linux: a linux-x64 binary with lock, sleep, restart and shutdown | agent-platform.test.mjs: Linux commands, fallbacks, refusals, config path and plain connection errors; CI starts the real binary on Ubuntu and sends it a dry-run lock. | 13 |
 
 ## SP06
 

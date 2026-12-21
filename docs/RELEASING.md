@@ -9,10 +9,11 @@ is a release. It is when:
 3. `docs/releases/v<version>.md` exists, and
 4. no tag `v<version>` exists yet.
 
-It then publishes the GitHub release `v<version>` with two files:
+It then publishes the GitHub release `v<version>` with three files:
 
 - `raiko-v<version>.apk`: the phone app, signed with the release key;
-- `raiko-agent-v<version>.exe`: the Windows agent.
+- `raiko-agent-v<version>.exe`: the Windows agent;
+- `raiko-agent-linux-v<version>`: the Linux agent (x64).
 
 ## The release key (once)
 

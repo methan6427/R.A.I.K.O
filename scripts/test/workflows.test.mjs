@@ -129,6 +129,23 @@ describe('[SP04-C08] Dart formatting blocks CI', () => {
   });
 });
 
+describe('[SP05-C06] the Linux agent is built, started and released', () => {
+  it('CI builds it on Linux and runs the real binary', () => {
+    const text = ci();
+    assert.ok('agent-linux' in jobsOf(text));
+    const job = text.slice(text.indexOf('\n  agent-linux:'), text.indexOf('\n  portal:'));
+    assert.match(job, /runs-on: ubuntu-latest/);
+    assert.match(job, /npm run bundle:linux/);
+    assert.match(job, /node smoke-agent\.mjs linux \.\/dist\/raiko-agent-linux/);
+  });
+
+  it('a release waits for it and publishes it', () => {
+    const cd = read(path.join(WORKFLOWS, 'cd.yml'));
+    assert.match(cd, /needs: \[plan, apk, agent, agent-linux\]/);
+    assert.match(cd, /^\s+out\/raiko-agent-linux-\$\{\{ needs\.plan\.outputs\.tag \}\}$/m);
+  });
+});
+
 function hasDart() {
   try {
     execFileSync('dart', ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' });
