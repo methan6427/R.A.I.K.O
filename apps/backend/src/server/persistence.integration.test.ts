@@ -16,6 +16,12 @@ import type { BackendConfig } from "../config/env.js";
 import { Logger } from "../core/logger.js";
 import { createInMemoryDatabase } from "../database/test-database.js";
 import { createApp } from "./create-app.js";
+import { addAgent, bearer, testConfig } from "./test-server.js";
+import { hashAgentCredential, newAgentCredential } from "../modules/devices/agent-credential.js";
+import { generateJWT } from "../utils/jwt.js";
+
+const OWNER = testConfig.bootstrapUser.id;
+const APP = bearer(generateJWT(OWNER, testConfig.bootstrapUser.email, true));
 
 interface ConnectionStateRow {
   status: "online" | "offline";
@@ -29,29 +35,7 @@ test("persisted command dispatch and result flow survives app recreation", async
     sink: () => {},
   });
   const database = createInMemoryDatabase(logger);
-  const config: BackendConfig = {
-    environment: "test",
-    host: "127.0.0.1",
-    port: 0,
-    authToken: "integration-secret",
-    activityLimit: 50,
-    commandLimit: 50,
-    logLevel: "error",
-    runMigrations: true,
-    database: {
-      url: "postgres://raiko:test@localhost:5432/raiko_test",
-      sslMode: "disable",
-    },
-    bootstrapUser: {
-      id: "operator-admin",
-      email: "admin@raiko.local",
-      displayName: "R.A.I.K.O Operator",
-    },
-    tts: {
-      piperPath: "/usr/bin/piper",
-      voicesDir: "/tmp/piper-voices",
-    },
-  };
+  const config: BackendConfig = testConfig;
 
   let secondApp: Awaited<ReturnType<typeof createApp>> | undefined;
 
@@ -69,6 +53,7 @@ test("persisted command dispatch and result flow survives app recreation", async
     await firstApp.app.close().catch(() => undefined);
   });
 
+  const credential = await addAgent(database, "agent-01", OWNER, "Windows Agent");
   firstApp.attachGateway();
   await firstApp.app.listen({
     host: "127.0.0.1",
@@ -79,9 +64,9 @@ test("persisted command dispatch and result flow survives app recreation", async
   assert.notEqual(address, null);
   assert.equal(typeof address, "object");
 
-  const wsUrl = `ws://127.0.0.1:${(address as AddressInfo).port}/ws?token=${config.authToken!}`;
-  const agentSocket = await connectWebSocket(wsUrl);
-  const deviceSocket = await connectWebSocket(wsUrl);
+  const wsUrl = `ws://127.0.0.1:${(address as AddressInfo).port}/ws`;
+  const agentSocket = await connectWebSocket(wsUrl, { headers: bearer(credential) });
+  const deviceSocket = await connectWebSocket(wsUrl, { headers: APP });
 
   t.after(async () => {
     await closeWebSocket(agentSocket);
@@ -119,10 +104,7 @@ test("persisted command dispatch and result flow survives app recreation", async
   const dispatchResponse = await firstApp.app.inject({
     method: "POST",
     url: "/api/commands",
-    headers: {
-      "content-type": "application/json",
-      "x-raiko-token": config.authToken!,
-    },
+    headers: APP,
     payload: {
       commandId: "cmd-1",
       sourceDeviceId: "mobile-01",
@@ -175,9 +157,7 @@ test("persisted command dispatch and result flow survives app recreation", async
   const commandsResponse = await secondApp.app.inject({
     method: "GET",
     url: "/api/commands",
-    headers: {
-      "x-raiko-token": config.authToken!,
-    },
+    headers: APP,
   });
   const commandsBody = JSON.parse(commandsResponse.body) as {
     commands: CommandLogEntry[];
@@ -190,9 +170,7 @@ test("persisted command dispatch and result flow survives app recreation", async
   const activityResponse = await secondApp.app.inject({
     method: "GET",
     url: "/api/activity",
-    headers: {
-      "x-raiko-token": config.authToken!,
-    },
+    headers: APP,
   });
   const activityBody = JSON.parse(activityResponse.body) as {
     activity: Array<{ type: string }>;
@@ -208,29 +186,7 @@ test("startup reconciliation marks stale persisted devices and agents offline un
     sink: () => {},
   });
   const database = createInMemoryDatabase(logger);
-  const config: BackendConfig = {
-    environment: "test",
-    host: "127.0.0.1",
-    port: 0,
-    authToken: "integration-secret",
-    activityLimit: 50,
-    commandLimit: 50,
-    logLevel: "error",
-    runMigrations: true,
-    database: {
-      url: "postgres://raiko:test@localhost:5432/raiko_test",
-      sslMode: "disable",
-    },
-    bootstrapUser: {
-      id: "operator-admin",
-      email: "admin@raiko.local",
-      displayName: "R.A.I.K.O Operator",
-    },
-    tts: {
-      piperPath: "/usr/bin/piper",
-      voicesDir: "/tmp/piper-voices",
-    },
-  };
+  const config: BackendConfig = testConfig;
 
   await database.migrate();
   await database.query(
@@ -241,6 +197,7 @@ test("startup reconciliation marks stale persisted devices and agents offline un
     [config.bootstrapUser.id, config.bootstrapUser.email, config.bootstrapUser.displayName],
   );
 
+  const credential = newAgentCredential();
   const staleLastSeenAt = "2026-03-29T09:30:00.000Z";
   await database.query(
     `
@@ -271,6 +228,8 @@ test("startup reconciliation marks stale persisted devices and agents offline un
     `
       INSERT INTO agents (
         id,
+        user_id,
+        credential_hash,
         name,
         platform,
         status,
@@ -279,10 +238,12 @@ test("startup reconciliation marks stale persisted devices and agents offline un
         last_seen_at,
         updated_at
       )
-      VALUES ($1, $2, $3, 'online', $4, $5, $6, NOW())
+      VALUES ($1, $2, $3, $4, $5, 'online', $6, $7, $8, NOW())
     `,
     [
       "agent-01",
+      OWNER,
+      hashAgentCredential(credential),
       "Windows Agent",
       "windows",
       JSON.stringify([AgentCommand.Lock]),
@@ -315,20 +276,18 @@ test("startup reconciliation marks stale persisted devices and agents offline un
     const devicesResponse = await appBundle.app.inject({
       method: "GET",
       url: "/api/devices",
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
+      headers: APP,
     });
     const agentsResponse = await appBundle.app.inject({
       method: "GET",
       url: "/api/agents",
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
+      headers: APP,
     });
 
     assert.deepEqual(JSON.parse(devicesResponse.body), { devices: [] });
-    assert.deepEqual(JSON.parse(agentsResponse.body), { agents: [] });
+    // A PC stays in the list while it is off.
+    const offline = (JSON.parse(agentsResponse.body) as { agents: DeviceSummary[] }).agents;
+    assert.deepEqual(offline.map(({ id, status }) => ({ id, status })), [{ id: "agent-01", status: "offline" }]);
 
     const deviceRowResult = await database.query<ConnectionStateRow>(
       `
@@ -358,9 +317,9 @@ test("startup reconciliation marks stale persisted devices and agents offline un
     assert.notEqual(address, null);
     assert.equal(typeof address, "object");
 
-    const wsUrl = `ws://127.0.0.1:${(address as AddressInfo).port}/ws?token=${config.authToken!}`;
-    deviceSocket = await connectWebSocket(wsUrl);
-    agentSocket = await connectWebSocket(wsUrl);
+    const wsUrl = `ws://127.0.0.1:${(address as AddressInfo).port}/ws`;
+    deviceSocket = await connectWebSocket(wsUrl, { headers: APP });
+    agentSocket = await connectWebSocket(wsUrl, { headers: bearer(credential) });
 
     const deviceAckPromise = waitForEnvelope(deviceSocket, (envelope) => envelope.type === ServerEventType.Ack);
     sendEnvelope(deviceSocket, {
@@ -389,16 +348,12 @@ test("startup reconciliation marks stale persisted devices and agents offline un
     const refreshedDevicesResponse = await appBundle.app.inject({
       method: "GET",
       url: "/api/devices",
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
+      headers: APP,
     });
     const refreshedAgentsResponse = await appBundle.app.inject({
       method: "GET",
       url: "/api/agents",
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
+      headers: APP,
     });
 
     assert.equal((JSON.parse(refreshedDevicesResponse.body) as { devices: DeviceSummary[] }).devices[0]?.id, "mobile-01");
@@ -420,29 +375,7 @@ test("unknown command results are rejected without broadcast or activity and emi
     },
   });
   const database = createInMemoryDatabase(logger);
-  const config: BackendConfig = {
-    environment: "test",
-    host: "127.0.0.1",
-    port: 0,
-    authToken: "integration-secret",
-    activityLimit: 50,
-    commandLimit: 50,
-    logLevel: "debug",
-    runMigrations: true,
-    database: {
-      url: "postgres://raiko:test@localhost:5432/raiko_test",
-      sslMode: "disable",
-    },
-    bootstrapUser: {
-      id: "operator-admin",
-      email: "admin@raiko.local",
-      displayName: "R.A.I.K.O Operator",
-    },
-    tts: {
-      piperPath: "/usr/bin/piper",
-      voicesDir: "/tmp/piper-voices",
-    },
-  };
+  const config: BackendConfig = { ...testConfig, logLevel: "debug" };
 
   const appBundle = await createApp(config, {
     logger,
@@ -452,6 +385,7 @@ test("unknown command results are rejected without broadcast or activity and emi
   let agentSocket: WebSocket | undefined;
 
   try {
+    const credential = await addAgent(database, "agent-01", OWNER, "Windows Agent");
     appBundle.attachGateway();
     await appBundle.app.listen({
       host: "127.0.0.1",
@@ -462,9 +396,9 @@ test("unknown command results are rejected without broadcast or activity and emi
     assert.notEqual(address, null);
     assert.equal(typeof address, "object");
 
-    const wsUrl = `ws://127.0.0.1:${(address as AddressInfo).port}/ws?token=${config.authToken!}`;
-    observerSocket = await connectWebSocket(wsUrl);
-    agentSocket = await connectWebSocket(wsUrl);
+    const wsUrl = `ws://127.0.0.1:${(address as AddressInfo).port}/ws`;
+    observerSocket = await connectWebSocket(wsUrl, { headers: APP });
+    agentSocket = await connectWebSocket(wsUrl, { headers: bearer(credential) });
 
     const observerAckPromise = waitForEnvelope(observerSocket, (envelope) => envelope.type === ServerEventType.Ack);
     sendEnvelope(observerSocket, {
@@ -512,9 +446,7 @@ test("unknown command results are rejected without broadcast or activity and emi
     const commandsResponse = await appBundle.app.inject({
       method: "GET",
       url: "/api/commands",
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
+      headers: APP,
     });
     const commandsBody = JSON.parse(commandsResponse.body) as {
       commands: CommandLogEntry[];
@@ -524,9 +456,7 @@ test("unknown command results are rejected without broadcast or activity and emi
     const activityResponse = await appBundle.app.inject({
       method: "GET",
       url: "/api/activity",
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
+      headers: APP,
     });
     const activityBody = JSON.parse(activityResponse.body) as {
       activity: Array<{ type: string }>;
@@ -556,29 +486,7 @@ test("mobile websocket registration via auth header does not push dashboard snap
     sink: () => {},
   });
   const database = createInMemoryDatabase(logger);
-  const config: BackendConfig = {
-    environment: "test",
-    host: "127.0.0.1",
-    port: 0,
-    authToken: "integration-secret",
-    activityLimit: 50,
-    commandLimit: 50,
-    logLevel: "error",
-    runMigrations: true,
-    database: {
-      url: "postgres://raiko:test@localhost:5432/raiko_test",
-      sslMode: "disable",
-    },
-    bootstrapUser: {
-      id: "operator-admin",
-      email: "admin@raiko.local",
-      displayName: "R.A.I.K.O Operator",
-    },
-    tts: {
-      piperPath: "/usr/bin/piper",
-      voicesDir: "/tmp/piper-voices",
-    },
-  };
+  const config: BackendConfig = testConfig;
 
   const appBundle = await createApp(config, {
     logger,
@@ -589,6 +497,7 @@ test("mobile websocket registration via auth header does not push dashboard snap
   let secondMobileSocket: WebSocket | undefined;
 
   try {
+    const credential = await addAgent(database, "agent-01", OWNER, "Windows Agent");
     appBundle.attachGateway();
     await appBundle.app.listen({
       host: "127.0.0.1",
@@ -602,7 +511,7 @@ test("mobile websocket registration via auth header does not push dashboard snap
     const port = (address as AddressInfo).port;
     const wsUrl = `ws://127.0.0.1:${port}/ws`;
 
-    agentSocket = await connectWebSocket(`${wsUrl}?token=${config.authToken!}`);
+    agentSocket = await connectWebSocket(wsUrl, { headers: bearer(credential) });
     const agentAckPromise = waitForEnvelope(agentSocket, (envelope) => envelope.type === ServerEventType.Ack);
     sendEnvelope(agentSocket, {
       type: ClientEventType.AgentRegister,
@@ -615,11 +524,7 @@ test("mobile websocket registration via auth header does not push dashboard snap
     });
     await agentAckPromise;
 
-    firstMobileSocket = await connectWebSocket(wsUrl, {
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
-    });
+    firstMobileSocket = await connectWebSocket(wsUrl, { headers: APP });
     const firstMobileAckPromise = waitForEnvelope(
       firstMobileSocket,
       (envelope) => envelope.type === ServerEventType.Ack,
@@ -653,11 +558,7 @@ test("mobile websocket registration via auth header does not push dashboard snap
     await closeWebSocket(firstMobileSocket);
     firstMobileSocket = undefined;
 
-    secondMobileSocket = await connectWebSocket(wsUrl, {
-      headers: {
-        "x-raiko-token": config.authToken!,
-      },
-    });
+    secondMobileSocket = await connectWebSocket(wsUrl, { headers: APP });
     const secondMobileAckPromise = waitForEnvelope(
       secondMobileSocket,
       (envelope) => envelope.type === ServerEventType.Ack,

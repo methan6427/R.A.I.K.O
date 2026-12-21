@@ -34,7 +34,7 @@ ENV NODE_ENV=production \
 
 # Required at deploy-time (set in Coolify env tab or docker-compose):
 #   RAIKO_DATABASE_URL=postgres://user:pass@host:5432/raiko
-#   RAIKO_AUTH_TOKEN=<strong random string>
+#   JWT_SECRET=<openssl rand -hex 32>
 # Optional:
 #   RAIKO_DATABASE_SSL_MODE=require   (set when DB is over public internet)
 

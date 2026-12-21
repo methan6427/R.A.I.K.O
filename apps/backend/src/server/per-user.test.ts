@@ -1,120 +1,17 @@
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import test from "node:test";
-import WebSocket, { type RawData } from "ws";
-import {
-  AgentCommand,
-  ClientEventType,
-  ServerEventType,
-  type ActivityEntry,
-  type RaikoEnvelope,
-} from "@raiko/shared-types";
-import type { BackendConfig } from "../config/env.js";
-import { Logger } from "../core/logger.js";
-import { createInMemoryDatabase } from "../database/test-database.js";
-import { generateJWT } from "../utils/jwt.js";
-import type { Mailer } from "../utils/email.js";
-import { createApp } from "./create-app.js";
-import { NOT_SIGNED_IN, SERVER_FAILED, retryIn } from "./errors.js";
+import type { ActivityEntry } from "@raiko/shared-types";
+import { NOT_SIGNED_IN, PC_NOT_FOUND, SERVER_FAILED, retryIn } from "./errors.js";
+import { startTestServer } from "./test-server.js";
 
-process.env.JWT_SECRET = "test-secret-for-sp04-c07";
-
-const OPERATOR_TOKEN = "integration-secret";
-const OPERATOR = { "x-raiko-token": OPERATOR_TOKEN };
-
-const config: BackendConfig = {
-  environment: "test",
-  host: "127.0.0.1",
-  port: 0,
-  authToken: OPERATOR_TOKEN,
-  activityLimit: 50,
-  commandLimit: 50,
-  logLevel: "error",
-  runMigrations: true,
-  database: { url: "postgres://raiko:test@localhost:5432/raiko_test", sslMode: "disable" },
-  bootstrapUser: { id: "operator-admin", email: "admin@raiko.local", displayName: "R.A.I.K.O Operator" },
-  tts: { piperPath: "/usr/bin/piper", voicesDir: "/tmp/piper-voices" },
-};
-
-const silentMailer: Mailer = {
-  async sendVerificationEmail() {},
-  async sendAPIKeyEmail() {},
-};
-
-/** Alice and Bob, each with one PC online under their own API key. */
+/** Alice and Bob, each with one PC online. */
 async function start() {
-  const logger = new Logger("test", { minLevel: "error", sink: () => {} });
-  const database = createInMemoryDatabase(logger);
-  const bundle = await createApp(config, { logger, database, mailer: silentMailer });
-  bundle.attachGateway();
-  await bundle.app.listen({ host: "127.0.0.1", port: 0 });
-  const port = (bundle.app.server.address() as AddressInfo).port;
-  const sockets: WebSocket[] = [];
-
-  async function account(id: string) {
-    const email = `${id}@raiko.local`;
-    const apiKey = `sk_test_${id}`;
-    await database.query(
-      `INSERT INTO users (id, email, display_name, password_hash, email_verified) VALUES ($1, $2, $3, 'x', TRUE)`,
-      [id, email, id],
-    );
-    await database.query(`INSERT INTO auth_keys (user_id, api_key) VALUES ($1, $2)`, [id, apiKey]);
-    return { id, apiKey, headers: { authorization: `Bearer ${generateJWT(id, email, false)}` } };
-  }
-
-  async function registerAgent(token: string, agentId: string): Promise<void> {
-    const socket = await new Promise<WebSocket>((resolve, reject) => {
-      const candidate = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${encodeURIComponent(token)}`);
-      candidate.once("open", () => resolve(candidate));
-      candidate.once("error", reject);
-    });
-    sockets.push(socket);
-    const acked = waitFor(socket, (envelope) => envelope.type === ServerEventType.Ack);
-    socket.send(
-      JSON.stringify({
-        type: ClientEventType.AgentRegister,
-        payload: { agentId, name: agentId, platform: "windows", supportedCommands: [AgentCommand.Lock] },
-      }),
-    );
-    await acked;
-  }
-
-  const alice = await account("alice");
-  const bob = await account("bob");
-  await registerAgent(alice.apiKey, "pc-alice");
-  await registerAgent(bob.apiKey, "pc-bob");
-
-  return {
-    app: bundle.app,
-    modules: bundle.modules,
-    alice,
-    bob,
-    async close() {
-      for (const socket of sockets) {
-        socket.terminate();
-      }
-      await bundle.app.close();
-      await database.close();
-    },
-  };
-}
-
-function waitFor(
-  socket: WebSocket,
-  predicate: (envelope: RaikoEnvelope<unknown>) => boolean,
-): Promise<RaikoEnvelope<unknown>> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Timed out waiting for a message.")), 3000);
-    const onMessage = (raw: RawData) => {
-      const envelope = JSON.parse(raw.toString()) as RaikoEnvelope<unknown>;
-      if (predicate(envelope)) {
-        clearTimeout(timer);
-        socket.off("message", onMessage);
-        resolve(envelope);
-      }
-    };
-    socket.on("message", onMessage);
-  });
+  const server = await startTestServer();
+  const alice = await server.account("alice");
+  const bob = await server.account("bob");
+  await server.connectAgent(await server.addAgent("pc-alice", "alice"));
+  await server.connectAgent(await server.addAgent("pc-bob", "bob"));
+  return { ...server, alice, bob };
 }
 
 function actors(body: string, key: "activity"): string[] {
@@ -135,10 +32,6 @@ test("[SP04-C07] activity is filtered by user", async () => {
     // The overview the app loads first is filtered the same way.
     const overview = await server.app.inject({ method: "GET", url: "/api/overview", headers: server.alice.headers });
     assert.deepEqual(actors(overview.body, "activity"), ["pc-alice"]);
-
-    // The shared operator token still sees every PC.
-    const all = await server.app.inject({ method: "GET", url: "/api/activity", headers: OPERATOR });
-    assert.deepEqual(actors(all.body, "activity"), ["pc-alice", "pc-bob"]);
   } finally {
     await server.close();
   }
@@ -178,7 +71,7 @@ test("[SP04-C07] each account keeps its own settings", async () => {
     assert.equal(JSON.parse(forBob.body).settings.confirmBeforeExecute, true);
 
     const refusals: Array<[unknown, string]> = [
-      [{ defaultAgentId: "pc-alice" }, "That PC isn't on your account."],
+      [{ defaultAgentId: "pc-alice" }, PC_NOT_FOUND],
       [{ listeningTimeoutSeconds: 600 }, "listeningTimeoutSeconds must be a whole number from 3 to 60."],
       [{ confirmBeforeExecute: "yes" }, "confirmBeforeExecute must be true or false."],
       [{ theme: "dark" }, '"theme" isn\'t a setting.'],
@@ -194,8 +87,6 @@ test("[SP04-C07] each account keeps its own settings", async () => {
       assert.deepEqual(JSON.parse(refused.body), { error: message });
     }
 
-    const operator = await server.app.inject({ method: "GET", url: "/api/settings", headers: OPERATOR });
-    assert.equal(operator.statusCode, 403);
     const nobody = await server.app.inject({ method: "GET", url: "/api/settings" });
     assert.equal(nobody.statusCode, 401);
     assert.deepEqual(JSON.parse(nobody.body), { error: NOT_SIGNED_IN });
@@ -236,7 +127,7 @@ test("[SP04-C07] limits answer 429 with a retry time", async () => {
 test("[SP04-C07] failures are answered in plain words, without internals", async () => {
   const server = await start();
   try {
-    const missing = await server.app.inject({ method: "GET", url: "/api/nothing-here?x=1", headers: OPERATOR });
+    const missing = await server.app.inject({ method: "GET", url: "/api/nothing-here?x=1", headers: server.alice.headers });
     assert.equal(missing.statusCode, 404);
     assert.deepEqual(JSON.parse(missing.body), {
       error: "The RAIKO server has no GET /api/nothing-here. The app and the server may be different versions.",
@@ -254,7 +145,7 @@ test("[SP04-C07] failures are answered in plain words, without internals", async
     server.modules.activity.list = async () => {
       throw new Error("relation activity_logs: connection reset by peer at 10.0.0.5");
     };
-    const broken = await server.app.inject({ method: "GET", url: "/api/activity", headers: OPERATOR });
+    const broken = await server.app.inject({ method: "GET", url: "/api/activity", headers: server.alice.headers });
     assert.equal(broken.statusCode, 500);
     assert.deepEqual(JSON.parse(broken.body), { error: SERVER_FAILED });
   } finally {

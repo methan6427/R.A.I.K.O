@@ -27,7 +27,7 @@ cp .env.example .env
 # Edit with your deployment settings (strongly recommended for production)
 # Generate secure passwords:
 # POSTGRES_PASSWORD=$(openssl rand -base64 32)
-# RAIKO_AUTH_TOKEN=$(openssl rand -base64 32)
+# JWT_SECRET=$(openssl rand -hex 32)
 nano .env
 ```
 
@@ -52,7 +52,7 @@ In the R.A.I.K.O mobile app settings:
 
 - **HTTP URL**: `http://your-server-ip:8080`
 - **WebSocket URL**: `ws://your-server-ip:8080`
-- **Auth Token**: (value from RAIKO_AUTH_TOKEN in .env)
+- Then sign in with your own account; there is no shared token.
 
 ## Services
 
@@ -90,7 +90,7 @@ Database is automatically initialized with schema migrations on first startup.
 | `POSTGRES_DB` | `raiko` | Database name |
 | `POSTGRES_USER` | `raiko` | Database user |
 | `POSTGRES_PASSWORD` | `raiko_secure_password` | Database password (change!) |
-| `RAIKO_AUTH_TOKEN` | `change-me-in-production` | API authentication token (change!) |
+| `JWT_SECRET` | none, required | Signs people's sign-ins (keep it secret) |
 | `RAIKO_PORT` | `8080` | API server port |
 | `RAIKO_DATABASE_SSL_MODE` | `disable` | SSL mode: disable/allow/prefer/require |
 
@@ -134,7 +134,7 @@ Database is automatically initialized with schema migrations on first startup.
 ### Security Checklist
 
 - [ ] Change `POSTGRES_PASSWORD` to a strong random value
-- [ ] Change `RAIKO_AUTH_TOKEN` to a strong random value
+- [ ] Set `JWT_SECRET` to a long random value
 - [ ] Use a reverse proxy (Nginx, Caddy, Traefik) for HTTPS
 - [ ] Set `RAIKO_DATABASE_SSL_MODE=require` for remote databases
 - [ ] Keep Docker images updated: `docker-compose pull`

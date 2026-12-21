@@ -10,7 +10,7 @@ and its tests start their name with the ID in brackets (`[SP03-C02] ...`).
 | [SP01](#sp01) | 0.1.0 | Foundation | done | 8/8 |
 | [SP02](#sp02) | 0.2.1 | Voice and remote power | done | 11/11 |
 | [SP03](#sp03) | 0.3.0 | Pipeline and sprint tracking | done | 8/8 |
-| [SP04](#sp04) | 0.4.0 | Accounts | planned | 0/8 |
+| [SP04](#sp04) | 0.4.0 | Accounts | planned | 0/13 |
 | [SP05](#sp05) | 0.5.0 | Always online | planned | 0/6 |
 | [SP06](#sp06) | 0.6.0 | Updates | planned | 0/5 |
 | [SP07](#sp07) | 0.7.0 | RAIKO's own brain | planned | 0/5 |
@@ -79,13 +79,18 @@ Each person signs up, verifies their email and sees only their own PCs. The code
 | ID | Area | Status | Work | Tests | Tagged tests |
 |---|---|---|---|---|---|
 | SP04-C01 | backend | planned | Migrations 0003 to 0006: user credentials, API keys, email verification tokens, agent owners | Migrations run on an empty database and on a 0.3 database; running them twice changes nothing. | 3 |
-| SP04-C02 | backend | planned | Password hashing, JWT and API-key helpers, and the auth middleware | Hashes verify and differ per user; expired, tampered and missing tokens are refused; an API key only reaches its own agent. | 4 |
+| SP04-C02 | backend | planned | Password hashing, JWT and API-key helpers, and the auth middleware | Hashes verify and differ per user; expired, tampered and missing tokens are refused; an API key only reaches its own agent. | 3 |
 | SP04-C03 | backend | planned | Sign up, log in and verify email (Gmail SMTP from env, never in code) | Sign up, verify and log in end to end with a fake mailer; a used or expired link is refused; login is rate limited. | 5 |
-| SP04-C04 | backend | planned | Devices and agent registration belong to their owner | A user lists and commands only their own agents; another user's agent ID returns 404; heartbeats keep the owner. | 4 |
+| SP04-C04 | backend | planned | Devices and agent registration belong to their owner | A user lists and commands only their own agents; another user's agent ID returns 404; heartbeats keep the owner. | 3 |
 | SP04-C05 | mobile | planned | Sign in and sign up screens, token in secure storage, signed-out start | Widget tests: the form validates, errors show, a stored token skips sign-in, signing out clears it. | 5 |
 | SP04-C06 | agent | planned | Claim a PC by QR code: the agent shows a code, the phone scans it | A claim code works once and expires; the scanned PC appears in the user's list. | 11 |
 | SP04-C07 | backend | planned | Per-user activity log and settings, rate limits and clear error messages | Activity is filtered by user; limits answer 429 with a retry time; the app shows each error in plain words. | 8 |
 | SP04-C08 | tooling | planned | Format all Dart code and make the format check block CI | dart format --set-exit-if-changed passes on every Dart package; workflows.test.mjs checks the step is no longer a warning. | 1 |
+| SP04-C09 | backend | planned | No shared token: people use their own sign-in, and each PC gets its own secret | A PC enrolls by itself and only a hash of its secret is stored; any other token is refused; a PC speaks only for itself; removing a PC ends its secret; opening the app renews the sign-in. | 9 |
+| SP04-C10 | agent | planned | The agent sets itself up: no address, token or config file, and its secret is encrypted on disk | A first start enrolls and shows a code; a second start reuses the saved secret; a removed PC enrolls again; an outage never drops the secret; the secret is not readable in the file. | 0 |
+| SP04-C11 | mobile | planned | The app needs only a sign-in and a scan: no address or token fields, and plain words everywhere | Widget tests: no address or token field is shown; an empty list offers Add a PC; restart and shutdown ask first; a PC that is off says so. | 0 |
+| SP04-C12 | desktop | planned | The desktop app signs in with an account and controls the same PCs as the phone | Widget tests: signed out shows the sign-in form; a stored sign-in skips it; signing out clears it. | 0 |
+| SP04-C13 | release | planned | Installers ask no questions: one click on Windows, one file on Linux | installer tests: no address or token prompt and no config with a token is shipped; starting at sign-in is a choice that is off by default. | 0 |
 
 ## SP05
 

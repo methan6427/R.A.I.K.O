@@ -22,9 +22,10 @@ export async function createApp(
   const database = dependencies.database ?? createPostgresDatabase(config.database, logger);
   const app = Fastify({
     logger: false,
-    // Honour X-Forwarded-For so per-IP rate limits + access logs see the real client
-    // behind nginx + Cloudflare. Safe because port 8080 is only reachable via the proxy.
-    trustProxy: true,
+    // Honour X-Forwarded-For so per-IP rate limits see the real client behind the
+    // host's proxy. Only there: reached directly, anyone could invent a new address
+    // for every guess.
+    trustProxy: config.environment === "production",
   });
 
   await app.register(rateLimit, {

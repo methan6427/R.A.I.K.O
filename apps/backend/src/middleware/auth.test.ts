@@ -2,12 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Fastify from "fastify";
 import jwt from "jsonwebtoken";
-import { Logger } from "../core/logger.js";
-import { createInMemoryDatabase } from "../database/test-database.js";
-import { generateAPIKey } from "../utils/api-key.js";
 import { generateJWT, verifyJWT } from "../utils/jwt.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
-import { createApiKeyAuth } from "./api-key-auth.js";
 import { jwtAuth } from "./jwt-auth.js";
 
 const SECRET = "test-secret-for-sp04-c02";
@@ -66,47 +62,5 @@ test("[SP04-C02] the JWT guard refuses missing, malformed and expired tokens", a
     assert.deepEqual(ok.json(), { userId: "user-1" });
   } finally {
     await app.close();
-  }
-});
-
-test("[SP04-C02] an API key resolves only to its own user, and a revoked key is refused", async () => {
-  const database = createInMemoryDatabase(new Logger("test"));
-  await database.ensureReady({ runMigrations: true });
-  const app = Fastify();
-  app.get("/agent/whoami", { preHandler: createApiKeyAuth(database) }, async (request) => ({
-    userId: request.apiKeyUser?.userId,
-  }));
-
-  try {
-    await database.query(
-      `INSERT INTO users (id, email, display_name) VALUES ('alice', 'alice@raiko.local', 'Alice'), ('bob', 'bob@raiko.local', 'Bob')`,
-    );
-    const aliceKey = generateAPIKey();
-    const bobKey = generateAPIKey();
-    const revokedKey = generateAPIKey();
-    assert.match(aliceKey, /^sk_[0-9a-f]{64}$/);
-    assert.notEqual(aliceKey, bobKey);
-    await database.query(
-      `INSERT INTO auth_keys (user_id, api_key, revoked_at) VALUES ('alice', $1, NULL), ('bob', $2, NULL), ('alice', $3, NOW())`,
-      [aliceKey, bobKey, revokedKey],
-    );
-
-    const asAlice = await app.inject({ method: "GET", url: "/agent/whoami", headers: { authorization: `Bearer ${aliceKey}` } });
-    assert.deepEqual(asAlice.json(), { userId: "alice" });
-
-    const asBob = await app.inject({ method: "GET", url: `/agent/whoami?key=${bobKey}` });
-    assert.deepEqual(asBob.json(), { userId: "bob" });
-
-    const revoked = await app.inject({ method: "GET", url: "/agent/whoami", headers: { authorization: `Bearer ${revokedKey}` } });
-    assert.equal(revoked.statusCode, 401);
-
-    const unknown = await app.inject({ method: "GET", url: "/agent/whoami", headers: { authorization: `Bearer ${generateAPIKey()}` } });
-    assert.equal(unknown.statusCode, 401);
-
-    const missing = await app.inject({ method: "GET", url: "/agent/whoami" });
-    assert.equal(missing.statusCode, 401);
-  } finally {
-    await app.close();
-    await database.close();
   }
 });

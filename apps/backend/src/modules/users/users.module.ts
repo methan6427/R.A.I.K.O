@@ -10,8 +10,4 @@ export class UsersModule {
   async ensureBootstrapUser(): Promise<void> {
     await this.repository.upsert(this.bootstrapUser);
   }
-
-  get defaultUserId(): string {
-    return this.bootstrapUser.id;
-  }
 }

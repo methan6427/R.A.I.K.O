@@ -1,39 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { BackendConfig } from "../../config/env.js";
 import { Logger } from "../../core/logger.js";
 import { createInMemoryDatabase } from "../../database/test-database.js";
 import { createApp } from "../../server/create-app.js";
+import { bearer, testConfig } from "../../server/test-server.js";
 import type { Mailer } from "../../utils/email.js";
+import { generateJWT } from "../../utils/jwt.js";
 
 process.env.JWT_SECRET = "test-secret-for-sp04-c03";
 
 const PASSWORD = "Sup3rSecret";
 
-const config: BackendConfig = {
-  environment: "test",
-  host: "127.0.0.1",
-  port: 0,
-  authToken: "integration-secret",
-  activityLimit: 50,
-  commandLimit: 50,
-  logLevel: "error",
-  runMigrations: true,
-  database: { url: "postgres://raiko:test@localhost:5432/raiko_test", sslMode: "disable" },
-  bootstrapUser: { id: "operator-admin", email: "admin@raiko.local", displayName: "R.A.I.K.O Operator" },
-  tts: { piperPath: "/usr/bin/piper", voicesDir: "/tmp/piper-voices" },
-};
-
 class FakeMailer implements Mailer {
   readonly verifications: { to: string; token: string }[] = [];
-  readonly apiKeys: { to: string; apiKey: string }[] = [];
 
   async sendVerificationEmail(to: string, token: string): Promise<void> {
     this.verifications.push({ to, token });
-  }
-
-  async sendAPIKeyEmail(to: string, apiKey: string): Promise<void> {
-    this.apiKeys.push({ to, apiKey });
   }
 }
 
@@ -41,7 +23,7 @@ async function start() {
   const logger = new Logger("test", { minLevel: "error", sink: () => {} });
   const database = createInMemoryDatabase(logger);
   const mailer = new FakeMailer();
-  const { app } = await createApp(config, { logger, database, mailer });
+  const { app } = await createApp(testConfig, { logger, database, mailer });
   return {
     app,
     database,
@@ -173,6 +155,28 @@ test("[SP04-C03] login is rate limited per address", async () => {
     }
     assert.deepEqual(codes.slice(0, 10), Array(10).fill(401));
     assert.equal(codes[10], 429);
+  } finally {
+    await server.close();
+  }
+});
+
+test("[SP04-C09] opening the app renews the sign-in, until the account is gone", async () => {
+  const server = await start();
+  try {
+    await signUp(server, "stay@raiko.local");
+    await verify(server, server.mailer.verifications[0]!.token);
+    const { jwt } = (await logIn(server, "stay@raiko.local")).json() as { jwt: string };
+    const refresh = (token: string) =>
+      server.app.inject({ method: "POST", url: "/auth/refresh", headers: bearer(token) });
+
+    const renewed = await refresh(jwt);
+    assert.equal(renewed.statusCode, 200);
+    const body = renewed.json() as { jwt: string; email: string };
+    assert.equal(body.email, "stay@raiko.local");
+    assert.equal((await refresh(body.jwt)).statusCode, 200);
+
+    assert.equal((await refresh("not-a-token")).statusCode, 401);
+    assert.equal((await refresh(generateJWT("user-gone", "gone@raiko.local", false))).statusCode, 401);
   } finally {
     await server.close();
   }

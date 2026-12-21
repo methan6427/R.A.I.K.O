@@ -7,7 +7,6 @@ import type {
 import { ActivityModule } from "../activity/activity.module.js";
 import type { CommandResultRecord, CommandsRepository } from "./commands.repository.js";
 import { CommandDispatcher, type DispatchResult } from "./command-dispatcher.js";
-import { OPERATOR, ownerIdOf, type Principal } from "../auth/principal.js";
 
 /** A command that has not reached its PC after this long is dropped, never run late. */
 export const COMMAND_TTL_MS = 2 * 60_000;
@@ -179,6 +178,7 @@ export class CommandsModule {
     this.expiryTimers.add(timer);
   }
 
+  /** False when that PC was never sent this command, so one PC cannot answer for another. */
   async recordResult(payload: CommandResultPayload): Promise<boolean> {
     const recorded = await this.repository.recordResult(payload);
     if (!recorded) {
@@ -189,7 +189,7 @@ export class CommandsModule {
     return true;
   }
 
-  async list(principal: Principal = OPERATOR): Promise<CommandLogEntry[]> {
-    return this.repository.listRecent(this.limit, ownerIdOf(principal));
+  async list(userId: string): Promise<CommandLogEntry[]> {
+    return this.repository.listRecent(this.limit, userId);
   }
 }

@@ -21,6 +21,8 @@ export enum ServerEventType {
   CommandResult = "command.result",
   /** To the agent: its result is saved, so it can stop resending it. */
   CommandResultSaved = "command.result.saved",
+  /** To the agent: whether its PC is on an account. Sent when it registers and when that changes. */
+  AgentStatus = "agent.status",
 }
 
 export enum AgentCommand {
@@ -77,6 +79,11 @@ export interface CommandReceivedPayload {
 
 export interface CommandResultSavedPayload {
   commandId: string;
+}
+
+export interface AgentStatusPayload {
+  /** False until someone adds the PC to their account with its code. */
+  owned: boolean;
 }
 
 export interface CommandResultPayload {

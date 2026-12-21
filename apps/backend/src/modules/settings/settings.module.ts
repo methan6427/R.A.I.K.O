@@ -11,10 +11,6 @@ export class SettingsModule {
         value: config.environment,
       },
       {
-        key: "runtime.authEnabled",
-        value: Boolean(config.authToken),
-      },
-      {
         key: "runtime.activityLimit",
         value: config.activityLimit,
       },

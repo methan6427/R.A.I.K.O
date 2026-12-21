@@ -12,17 +12,19 @@ import type {
 import { Logger } from "../../core/logger.js";
 import { DeviceRegistry } from "./device-registry.js";
 import type { DevicesRepository } from "./devices.repository.js";
-import { canAccess, OPERATOR, ownerIdOf, type Principal } from "../auth/principal.js";
+import { hashAgentCredential, isAgentId, newAgentCredential, newAgentId } from "./agent-credential.js";
+
+/** A PC nobody added to an account is forgotten after this long offline. It enrolls again if it returns. */
+const UNCLAIMED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type RegistrationResult = { ok: true } | { ok: false; message: string };
 
 export class DevicesModule {
-  private readonly changeListeners = new Set<() => void>();
+  private readonly changeListeners = new Set<(claimedAgentId?: string) => void>();
 
   constructor(
     private readonly repository: DevicesRepository,
     private readonly registry: DeviceRegistry,
-    private readonly defaultUserId: string,
     private readonly logger: Logger,
   ) {}
 
@@ -32,102 +34,102 @@ export class DevicesModule {
     this.logger.info("Reconciled persisted connection state on startup", reconciliation);
   }
 
-  async registerDevice(
-    payload: DeviceRegisterPayload,
-    socket: WebSocket,
-    principal: Principal = OPERATOR,
-  ): Promise<void> {
-    const ownerId = ownerIdOf(principal);
+  /** A new PC gets its ID and its secret here. The secret is returned once and only its hash is kept. */
+  async enrollAgent(input: { name: string; platform: string }): Promise<{ agentId: string; credential: string }> {
+    const now = new Date();
+    await this.repository.deleteUnclaimedAgents(new Date(now.getTime() - UNCLAIMED_TTL_MS).toISOString());
+
+    const agentId = newAgentId();
+    const credential = newAgentCredential();
+    await this.repository.createAgent({
+      id: agentId,
+      name: input.name,
+      platform: input.platform,
+      credentialHash: hashAgentCredential(credential),
+      enrolledAt: now.toISOString(),
+    });
+    this.logger.info("Agent enrolled", { agentId, platform: input.platform });
+    return { agentId, credential };
+  }
+
+  async registerDevice(payload: DeviceRegisterPayload, socket: WebSocket, userId: string): Promise<RegistrationResult> {
+    const connected = this.registry.getDevice(payload.deviceId);
+    if (isAgentId(payload.deviceId) || (connected && connected.ownerId !== userId)) {
+      this.logger.warn("Refused device registration: the ID is taken", { deviceId: payload.deviceId });
+      return { ok: false, message: "This device is in use by another account. Sign out there first." };
+    }
+
     this.registry.registerDevice({
       id: payload.deviceId,
       name: payload.name,
       platform: payload.platform,
       kind: payload.kind,
       socket,
-      ownerId: ownerId ?? null,
+      ownerId: userId,
     });
 
     const now = new Date().toISOString();
     await this.repository.upsertDeviceConnection({
       id: payload.deviceId,
       // A phone belongs to whoever signed in on it last.
-      userId: ownerId ?? this.defaultUserId,
+      userId,
       name: payload.name,
       platform: payload.platform,
       kind: payload.kind,
       connectedAt: now,
       lastSeenAt: now,
     });
-
-    // Auto-create companion agent for this device
-    await this.registerCompanionAgent(payload.deviceId, payload.name, payload.platform, now, ownerId);
 
     this.logger.info("Device registered", {
       deviceId: payload.deviceId,
       platform: payload.platform,
       kind: payload.kind,
     });
+    return { ok: true };
   }
 
+  /** The PC is the one its credential names, whatever ID it sends. */
   async registerAgent(
+    agentId: string,
     payload: AgentRegisterPayload,
     socket: WebSocket,
-    principal: Principal = OPERATOR,
-  ): Promise<RegistrationResult> {
-    const claimantId = ownerIdOf(principal);
-    if (claimantId) {
-      const currentOwner = await this.repository.getAgentOwner(payload.agentId);
-      if (currentOwner && currentOwner !== claimantId) {
-        this.logger.warn("Refused agent registration: the agent belongs to another account", {
-          agentId: payload.agentId,
-        });
-        return { ok: false, message: `Agent ${payload.agentId} belongs to another account.` };
-      }
-    }
-
+  ): Promise<{ ok: true; owned: boolean; name: string } | { ok: false; message: string }> {
+    const supportedCommands = payload.supportedCommands ?? [
+      AgentCommand.Shutdown,
+      AgentCommand.Restart,
+      AgentCommand.Sleep,
+      AgentCommand.Lock,
+    ];
     const now = new Date().toISOString();
-    const stored = await this.repository.upsertAgentConnection({
-      id: payload.agentId,
-      ...(claimantId ? { userId: claimantId } : {}),
-      name: payload.name,
+    const stored = await this.repository.markAgentConnected({
+      id: agentId,
       platform: payload.platform,
-      supportedCommands:
-        payload.supportedCommands ?? [
-          AgentCommand.Shutdown,
-          AgentCommand.Restart,
-          AgentCommand.Sleep,
-          AgentCommand.Lock,
-        ],
+      supportedCommands,
       connectedAt: now,
       lastSeenAt: now,
       ...(payload.macAddress ? { macAddress: payload.macAddress } : {}),
     });
+    if (!stored) {
+      return { ok: false, message: "This PC was removed." };
+    }
 
     this.registry.registerAgent({
-      id: payload.agentId,
-      name: payload.name,
+      id: agentId,
+      name: stored.name,
       platform: payload.platform,
       socket,
       ownerId: stored.ownerId,
       resumesCommands: payload.resumesCommands === true,
-      ...(payload.supportedCommands ? { supportedCommands: payload.supportedCommands } : {}),
+      supportedCommands,
     });
 
-    this.logger.info("Agent registered", {
-      agentId: payload.agentId,
-      platform: payload.platform,
-      macAddress: payload.macAddress,
-      owned: stored.ownerId !== null,
-    });
-    return { ok: true };
+    this.logger.info("Agent registered", { agentId, platform: payload.platform, owned: stored.ownerId !== null });
+    return { ok: true, owned: stored.ownerId !== null, name: stored.name };
   }
 
-  /** Whether the principal may see and command this agent. Unknown agents are refused. */
-  async canAccessAgent(principal: Principal, agentId: string): Promise<boolean> {
-    if (principal.kind === "operator") {
-      return true;
-    }
-    return canAccess(principal, await this.agentOwner(agentId));
+  /** Whether the PC is on this account. Someone else's PC and an unknown one look the same. */
+  async ownsAgent(userId: string, agentId: string): Promise<boolean> {
+    return (await this.agentOwner(agentId)) === userId;
   }
 
   /** The account an agent belongs to; null when it has none or does not exist. */
@@ -139,28 +141,45 @@ export class DevicesModule {
     return (await this.repository.getAgentOwner(agentId)) ?? null;
   }
 
-  /** Whether an agent has ever registered. */
-  async agentExists(agentId: string): Promise<boolean> {
-    return this.registry.getAgent(agentId) !== undefined || (await this.repository.getAgentOwner(agentId)) !== undefined;
-  }
-
   /** Gives the PC to the account that redeemed its claim code. */
   async claimAgent(agentId: string, userId: string): Promise<void> {
     await this.repository.setAgentOwner(agentId, userId);
     this.registry.setAgentOwner(agentId, userId);
     this.logger.info("Agent claimed", { agentId });
-    this.notifyChanged();
+    this.notifyChanged(agentId);
   }
 
-  /** Called when ownership changes outside a socket, so connected apps get fresh lists. */
-  onChange(listener: () => void): () => void {
+  async renameAgent(agentId: string, userId: string, name: string): Promise<boolean> {
+    if (!(await this.repository.renameAgent(agentId, userId, name))) {
+      return false;
+    }
+    this.registry.renameAgent(agentId, name);
+    this.notifyChanged();
+    return true;
+  }
+
+  /** Takes a PC or phone off the account. A PC's credential ends with it and its connection is closed. */
+  async remove(id: string, userId: string): Promise<boolean> {
+    const agentDeleted = await this.repository.deleteAgent(id, userId);
+    if (agentDeleted) {
+      this.registry.dropAgent(id);
+    }
+    const deviceDeleted = await this.repository.deleteDevice(id, userId);
+    if (agentDeleted || deviceDeleted) {
+      this.notifyChanged();
+    }
+    return agentDeleted || deviceDeleted;
+  }
+
+  /** Called when PCs change outside a socket, so connected apps get fresh lists. */
+  onChange(listener: (claimedAgentId?: string) => void): () => void {
     this.changeListeners.add(listener);
     return () => this.changeListeners.delete(listener);
   }
 
-  private notifyChanged(): void {
+  private notifyChanged(claimedAgentId?: string): void {
     for (const listener of this.changeListeners) {
-      listener();
+      listener(claimedAgentId);
     }
   }
 
@@ -172,67 +191,26 @@ export class DevicesModule {
   async markDisconnected(disconnected: { id: string; kind: "device" | "agent" }, at: string): Promise<void> {
     if (disconnected.kind === "device") {
       await this.repository.markDeviceDisconnected(disconnected.id, at);
-      // Also mark the companion agent as offline
-      const companionAgentId = `${disconnected.id}-agent`;
-      await this.repository.markAgentDisconnected(companionAgentId, at);
       return;
     }
 
     await this.repository.markAgentDisconnected(disconnected.id, at);
   }
 
-  private async registerCompanionAgent(
-    deviceId: string,
-    deviceName: string,
-    platform: string,
-    now: string,
-    ownerId: string | undefined,
-  ): Promise<void> {
-    const companionAgentId = `${deviceId}-agent`;
-    const companionAgentName = `${deviceName}-agent`;
-
-    await this.repository.upsertAgentConnection({
-      id: companionAgentId,
-      name: companionAgentName,
-      platform,
-      supportedCommands: [
-        AgentCommand.Shutdown,
-        AgentCommand.Restart,
-        AgentCommand.Sleep,
-        AgentCommand.Lock,
-      ],
-      connectedAt: now,
-      lastSeenAt: now,
-    });
-    if (ownerId) {
-      // The companion follows its phone to whichever account signed in.
-      await this.repository.setAgentOwner(companionAgentId, ownerId);
-    }
-
-    this.logger.info("Companion agent registered", {
-      companionAgentId,
-      deviceId,
-      platform,
-    });
-  }
-
-  listDevices(principal: Principal = OPERATOR): DeviceSummary[] {
+  listDevices(userId: string): DeviceSummary[] {
     return this.registry
       .listOwnedDevices()
-      .filter((device) => canAccess(principal, device.ownerId))
+      .filter((device) => device.ownerId === userId)
       .map(({ ownerId: _ownerId, ...device }) => device);
   }
 
-  async listAgents(principal: Principal = OPERATOR): Promise<AgentSummary[]> {
-    const registryAgents = this.registry.listOwnedAgents();
-    const onlineAgents = await this.repository.listOnlineAgents();
-
-    // Merge: prefer registry agents (connected), then add database agents not in registry
-    const agentIds = new Set(registryAgents.map((a) => a.id));
-    const uniqueDatabaseAgents = onlineAgents.filter((a) => !agentIds.has(a.id));
-
-    return [...registryAgents, ...uniqueDatabaseAgents]
-      .filter((agent) => canAccess(principal, agent.ownerId))
-      .map(({ ownerId: _ownerId, ...agent }) => agent);
+  /** Every PC on the account. One without a live connection is offline, whatever its row says. */
+  async listAgents(userId: string): Promise<AgentSummary[]> {
+    const connected = new Map(this.registry.listAgents().map((agent) => [agent.id, agent]));
+    const stored = await this.repository.listAgentsOf(userId);
+    return stored.map((agent) => {
+      const live = connected.get(agent.id);
+      return live ? { ...agent, ...live, name: agent.name } : { ...agent, status: "offline" };
+    });
   }
 }

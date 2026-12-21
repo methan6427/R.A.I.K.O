@@ -1,10 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { PostgresDatabase } from "../database/database.js";
-import { parseSettingsPatch, UserSettingsStore } from "../modules/settings/user-settings.js";
 import type { ModuleContainer } from "./module-container.js";
-import { ensureAuthorized } from "./routes.js";
-
-const ACCOUNT_ONLY = "Settings belong to an account. Sign in to an account to use them.";
+import { PC_NOT_FOUND } from "./errors.js";
+import { parseSettingsPatch, UserSettingsStore } from "../modules/settings/user-settings.js";
+import { requireUser } from "./routes.js";
 
 /** GET and PUT /api/settings: the signed-in account's own settings. */
 export function registerUserSettingsRoutes(
@@ -14,24 +13,18 @@ export function registerUserSettingsRoutes(
   store: UserSettingsStore = new UserSettingsStore(database),
 ): void {
   app.get("/api/settings", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
-    if (principal.kind !== "user") {
-      return reply.code(403).send({ error: ACCOUNT_ONLY });
-    }
 
-    return { settings: await store.get(principal.userId) };
+    return { settings: await store.get(userId) };
   });
 
   app.put<{ Body: unknown }>("/api/settings", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
-    }
-    if (principal.kind !== "user") {
-      return reply.code(403).send({ error: ACCOUNT_ONLY });
     }
 
     const parsed = parseSettingsPatch(request.body);
@@ -40,10 +33,10 @@ export function registerUserSettingsRoutes(
     }
 
     const agentId = parsed.patch.defaultAgentId;
-    if (agentId && !(await modules.devices.canAccessAgent(principal, agentId))) {
-      return reply.code(400).send({ error: "That PC isn't on your account." });
+    if (agentId && !(await modules.devices.ownsAgent(userId, agentId))) {
+      return reply.code(400).send({ error: PC_NOT_FOUND });
     }
 
-    return { settings: await store.update(principal.userId, parsed.patch) };
+    return { settings: await store.update(userId, parsed.patch) };
   });
 }

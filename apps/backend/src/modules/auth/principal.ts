@@ -1,58 +1,42 @@
 import type { DatabaseClient } from "../../database/database.js";
 import { verifyJWT } from "../../utils/jwt.js";
-import type { AuthModule } from "./auth.module.js";
+import { hashAgentCredential, isAgentCredential } from "../devices/agent-credential.js";
 
 /**
- * Who is behind a socket or request.
- * - user: signed in (JWT) or an agent using its owner's API key. Sees only what it owns.
- * - operator: the shared RAIKO_AUTH_TOKEN, as before accounts. Sees everything.
+ * Who is behind a socket or request. There is no shared token and no account
+ * that sees everything:
+ * - user: signed in. Sees and commands only the PCs on their own account.
+ * - agent: one PC, with the secret it got when it enrolled. Speaks only for itself.
  */
-export type Principal = { readonly kind: "operator" } | { readonly kind: "user"; readonly userId: string };
+export type Principal =
+  | { readonly kind: "user"; readonly userId: string }
+  | { readonly kind: "agent"; readonly agentId: string };
 
-export const OPERATOR: Principal = Object.freeze({ kind: "operator" });
-
-export function userPrincipal(userId: string): Principal {
-  return { kind: "user", userId };
+/** The token in `Authorization: Bearer <token>`, the only place one is accepted. */
+export function bearerToken(authorization: string | undefined): string | undefined {
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length).trim() : "";
+  return token.length > 0 ? token : undefined;
 }
 
-/** The owner to record for something this principal creates; operators leave it as it is. */
-export function ownerIdOf(principal: Principal): string | undefined {
-  return principal.kind === "user" ? principal.userId : undefined;
-}
-
-export function canAccess(principal: Principal, ownerId: string | null | undefined): boolean {
-  return principal.kind === "operator" || (ownerId !== null && ownerId !== undefined && ownerId === principal.userId);
-}
-
-/** Same key for principals that see the same things, to share one snapshot between sockets. */
-export function principalKey(principal: Principal): string {
-  return principal.kind === "operator" ? "operator" : `user:${principal.userId}`;
-}
-
-/**
- * Order matters: a JWT or API key names a user even when the shared token is
- * switched off (development accepts any token as the operator).
- */
+/** null when the token is missing, expired, or belongs to a PC that was removed. */
 export async function resolvePrincipal(
   token: string | undefined,
-  dependencies: { auth: AuthModule; database?: DatabaseClient | undefined },
+  database: DatabaseClient,
 ): Promise<Principal | null> {
-  if (token) {
-    const claims = verifyJWT(token);
-    if (claims) {
-      return userPrincipal(claims.userId);
-    }
-
-    if (token.startsWith("sk_") && dependencies.database) {
-      const result = await dependencies.database
-        .query<{ user_id: string }>(`SELECT user_id FROM auth_keys WHERE api_key = $1 AND revoked_at IS NULL`, [token])
-        .catch(() => null);
-      const userId = result?.rows[0]?.user_id;
-      if (userId) {
-        return userPrincipal(userId);
-      }
-    }
+  if (!token) {
+    return null;
   }
 
-  return dependencies.auth.validateToken(token) ? OPERATOR : null;
+  if (isAgentCredential(token)) {
+    // A database failure is thrown, not answered with "not signed in": the PC
+    // would throw its good secret away.
+    const result = await database.query<{ id: string }>(`SELECT id FROM agents WHERE credential_hash = $1`, [
+      hashAgentCredential(token),
+    ]);
+    const agentId = result.rows[0]?.id;
+    return agentId ? { kind: "agent", agentId } : null;
+  }
+
+  const claims = verifyJWT(token);
+  return claims ? { kind: "user", userId: claims.userId } : null;
 }

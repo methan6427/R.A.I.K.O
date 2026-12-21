@@ -11,7 +11,6 @@ export interface BackendConfig {
   environment: BackendEnvironment;
   host: string;
   port: number;
-  authToken?: string;
   activityLimit: number;
   commandLimit: number;
   logLevel: LogLevel;
@@ -117,11 +116,6 @@ function readRequired(name: string): string {
   return value;
 }
 
-function readOptional(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
-}
-
 function ensureDotenvLoaded(): void {
   if (dotenvLoaded) {
     return;
@@ -147,7 +141,6 @@ export function loadConfig(): BackendConfig {
   ensureDotenvLoaded();
 
   const environment = parseEnvironment(process.env.NODE_ENV);
-  const authToken = process.env.NODE_ENV === "production" ? readOptional(process.env.RAIKO_AUTH_TOKEN) : undefined;
   if (environment === "production") {
     // Sign-in tokens are signed with it: fail at boot, not at the first login.
     readRequired("JWT_SECRET");
@@ -181,6 +174,5 @@ export function loadConfig(): BackendConfig {
       piperPath,
       voicesDir,
     },
-    ...(authToken ? { authToken } : {}),
   };
 }

@@ -37,8 +37,8 @@ export interface CommandsRepository {
   /** The outcome of a command the server settled itself. */
   recordOutcome(result: CommandResultRecord): Promise<void>;
   recordResult(result: CommandResultPayload): Promise<boolean>;
-  /** With ownerId, only commands sent to that account's agents. */
-  listRecent(limit: number, ownerId?: string): Promise<CommandLogEntry[]>;
+  /** Only commands sent to that account's PCs. */
+  listRecent(limit: number, ownerId: string): Promise<CommandLogEntry[]>;
 }
 
 interface CommandLogRow extends QueryResultRow {
@@ -159,7 +159,7 @@ export class PostgresCommandsRepository implements CommandsRepository {
     return this.applyCommandResult(result);
   }
 
-  async listRecent(limit: number, ownerId?: string): Promise<CommandLogEntry[]> {
+  async listRecent(limit: number, ownerId: string): Promise<CommandLogEntry[]> {
     const result = await this.database.query<CommandLogRow>(
       `
         SELECT
@@ -175,11 +175,11 @@ export class PostgresCommandsRepository implements CommandsRepository {
         FROM commands
         LEFT JOIN command_results
           ON command_results.command_id = commands.command_id
-        ${ownerId ? "JOIN agents ON agents.id = commands.target_agent_id AND agents.user_id = $2" : ""}
+        JOIN agents ON agents.id = commands.target_agent_id AND agents.user_id = $2
         ORDER BY commands.created_at DESC
         LIMIT $1
       `,
-      ownerId ? [limit, ownerId] : [limit],
+      [limit, ownerId],
     );
 
     return result.rows.map((row) => ({
@@ -201,9 +201,9 @@ export class PostgresCommandsRepository implements CommandsRepository {
         `
           UPDATE commands
           SET status = $2, updated_at = $3
-          WHERE command_id = $1
+          WHERE command_id = $1 AND target_agent_id = $4
         `,
-        [result.commandId, result.status, result.completedAt],
+        [result.commandId, result.status, result.completedAt, result.agentId],
       );
 
       if (updateResult.rowCount === 0) {

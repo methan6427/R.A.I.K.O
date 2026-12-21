@@ -4,7 +4,6 @@ import type { QueryResultRow } from "pg";
 import type { PostgresDatabase } from "../../database/database.js";
 import { hashPassword, verifyPassword } from "../../utils/password.js";
 import { generateJWT } from "../../utils/jwt.js";
-import { generateAPIKey } from "../../utils/api-key.js";
 import type { Mailer } from "../../utils/email.js";
 import { jwtAuth } from "../../middleware/jwt-auth.js";
 
@@ -24,7 +23,6 @@ const PASSWORD_RE = /^(?=.*[A-Z])(?=.*\d).{8,}$/;
 // Per address, on top of the global limit. Set on the route itself: that is
 // where @fastify/rate-limit reads it.
 const SIGN_IN_LIMIT = { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } };
-const NEW_KEY_LIMIT = { config: { rateLimit: { max: 3, timeWindow: "1 hour" } } };
 
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "23505";
@@ -58,7 +56,6 @@ export async function registerAuthRoutes(
 
     const passwordHash = await hashPassword(password);
     const userId = `user-${randomBytes(8).toString("hex")}`;
-    const apiKey = generateAPIKey();
     const verificationToken = randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
@@ -68,10 +65,6 @@ export async function registerAuthRoutes(
           `INSERT INTO users (id, email, display_name, password_hash, is_admin, email_verified, updated_at)
            VALUES ($1, $2, $3, $4, FALSE, FALSE, NOW())`,
           [userId, email.toLowerCase(), email.split("@")[0], passwordHash],
-        );
-        await client.query(
-          `INSERT INTO auth_keys (user_id, api_key) VALUES ($1, $2)`,
-          [userId, apiKey],
         );
         await client.query(
           `INSERT INTO email_verification_tokens (user_id, token, expires_at)
@@ -158,31 +151,21 @@ export async function registerAuthRoutes(
     return { jwt: token, userId: user.id, email: user.email, isAdmin: user.is_admin };
   });
 
-  // POST /auth/regenerate-key  (JWT protected)
-  app.post("/auth/regenerate-key", { ...NEW_KEY_LIMIT, preHandler: jwtAuth }, async (request, reply) => {
-    const userId = request.authUser!.userId;
-
-    await database.query(
-      `UPDATE auth_keys SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`,
-      [userId],
-    );
-
-    const newKey = generateAPIKey();
-    await database.query(`INSERT INTO auth_keys (user_id, api_key) VALUES ($1, $2)`, [userId, newKey]);
-
-    const result = await database.query<UserRow>(`SELECT email FROM users WHERE id = $1`, [userId]);
-    const email = result.rows[0]?.email;
-    if (email) {
-      try {
-        await mailer.sendAPIKeyEmail(email, newKey);
-      } catch {
-        // Non-fatal
-      }
+  // POST /auth/refresh  (JWT protected): a new sign-in for the old one, so
+  // people who use the app are never signed out.
+  app.post("/auth/refresh", { preHandler: jwtAuth }, async (request, reply) => {
+    const result = await database.query<UserRow>(`SELECT id, email, is_admin FROM users WHERE id = $1`, [
+      request.authUser!.userId,
+    ]);
+    const user = result.rows[0];
+    if (!user) {
+      return reply.code(401).send({ error: "Your sign-in has ended. Sign in again." });
     }
-
     return {
-      success: true,
-      message: "New API key sent to your email. Update your agent config.json.",
+      jwt: generateJWT(user.id, user.email, user.is_admin),
+      userId: user.id,
+      email: user.email,
+      isAdmin: user.is_admin,
     };
   });
 

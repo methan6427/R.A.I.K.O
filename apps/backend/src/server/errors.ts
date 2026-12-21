@@ -6,7 +6,9 @@ import type { Logger } from "../core/logger.js";
  * person using the app, never a stack trace or a database message.
  */
 
-export const NOT_SIGNED_IN = "The server didn't accept your sign-in. Sign in again, or check the token in Settings.";
+export const NOT_SIGNED_IN = "Your sign-in has ended. Sign in again.";
+/** The same words for a PC that does not exist and one on another account. */
+export const PC_NOT_FOUND = "That PC isn't on your account.";
 export const SERVER_FAILED = "Something went wrong on the RAIKO server. Try again in a moment.";
 
 /** "Try again in 40 seconds." / "Try again in 2 minutes." */

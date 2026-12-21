@@ -6,9 +6,8 @@ import type { PostgresDatabase } from "../database/database.js";
 import { registerAuthRoutes } from "../modules/auth/auth-routes.js";
 import { registerClaimRoutes } from "./claim-routes.js";
 import { registerUserSettingsRoutes } from "./user-settings-routes.js";
-import { NOT_SIGNED_IN } from "./errors.js";
-import { resolvePrincipal, type Principal } from "../modules/auth/principal.js";
-import { verifyJWT } from "../utils/jwt.js";
+import { NOT_SIGNED_IN, PC_NOT_FOUND } from "./errors.js";
+import { bearerToken, resolvePrincipal } from "../modules/auth/principal.js";
 import type { Mailer } from "../utils/email.js";
 
 export async function registerRoutes(
@@ -26,16 +25,16 @@ export async function registerRoutes(
   }));
 
   app.get("/api/overview", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
 
     const [devices, agents, activity, commands] = await Promise.all([
-      modules.devices.listDevices(principal),
-      modules.devices.listAgents(principal),
-      modules.activity.list(principal),
-      modules.commands.list(principal),
+      modules.devices.listDevices(userId),
+      modules.devices.listAgents(userId),
+      modules.activity.list(userId),
+      modules.commands.list(userId),
     ]);
 
     return {
@@ -48,66 +47,65 @@ export async function registerRoutes(
   });
 
   app.get("/api/devices", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
 
     return {
-      devices: await modules.devices.listDevices(principal),
+      devices: await modules.devices.listDevices(userId),
     };
   });
 
   app.get("/api/agents", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
 
     return {
-      agents: await modules.devices.listAgents(principal),
+      agents: await modules.devices.listAgents(userId),
     };
   });
 
   app.get("/api/activity", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
 
     return {
-      activity: await modules.activity.list(principal),
+      activity: await modules.activity.list(userId),
     };
   });
 
   app.get("/api/commands", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
 
     return {
-      commands: await modules.commands.list(principal),
+      commands: await modules.commands.list(userId),
     };
   });
 
   app.post<{ Body: CommandSendPayload }>("/api/commands", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
 
-    // Someone else's agent looks the same as one that does not exist.
     const targetAgentId = request.body?.targetAgentId;
-    if (typeof targetAgentId !== "string" || !(await modules.devices.canAccessAgent(principal, targetAgentId))) {
+    if (typeof targetAgentId !== "string" || !(await modules.devices.ownsAgent(userId, targetAgentId))) {
       reply.code(404);
       return {
         status: "rejected",
-        message: `Agent ${String(targetAgentId)} not found.`,
+        message: PC_NOT_FOUND,
       };
     }
 
-    const result = await modules.commands.dispatch(request.body);
+    const result = await modules.commands.dispatch({ ...request.body, sourceDeviceId: userId });
     reply.code(result.ok ? 202 : 409);
 
     return {
@@ -119,7 +117,7 @@ export async function registerRoutes(
   app.post<{ Body: { text: string; voice?: string; speed?: number } }>(
     "/api/tts",
     async (request, reply) => {
-      if (!(await ensureAuthorized(modules, database, request, reply))) {
+      if (!(await requireUser(database, request, reply))) {
         return;
       }
 
@@ -155,7 +153,7 @@ export async function registerRoutes(
   );
 
   app.get<{ Querystring: { available: string } }>("/api/tts/voices", async (request, reply) => {
-    if (!(await ensureAuthorized(modules, database, request, reply))) {
+    if (!(await requireUser(database, request, reply))) {
       return;
     }
 
@@ -168,7 +166,7 @@ export async function registerRoutes(
   app.post<{ Body: { text: string; agents: string[]; userName: string | undefined } }>(
     "/api/intent-parse",
     async (request, reply) => {
-      if (!(await ensureAuthorized(modules, database, request, reply))) {
+      if (!(await requireUser(database, request, reply))) {
         return;
       }
 
@@ -205,8 +203,8 @@ export async function registerRoutes(
   // ── Device management: each account changes only its own devices ─────────
 
   app.patch<{ Params: { id: string }; Body: { name: string } }>("/api/devices/:id/name", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
     const { id } = request.params;
@@ -216,100 +214,48 @@ export async function registerRoutes(
       return reply.code(400).send({ error: "Invalid name" });
     }
 
-    const owner = ownerFilter(principal, 3);
-    const result = await database.query<{ id: string }>(
-      `UPDATE agents SET name = $1, updated_at = NOW() WHERE id = $2${owner.sql} RETURNING id`,
-      [name.trim(), id, ...owner.params],
-    );
-
-    if (result.rows.length === 0) {
-      return reply.code(404).send({ error: "Agent not found" });
+    if (!(await modules.devices.renameAgent(id, userId, name.trim()))) {
+      return reply.code(404).send({ error: PC_NOT_FOUND });
     }
 
     return { success: true };
   });
 
   app.delete<{ Params: { id: string } }>("/api/devices/:id", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
-    const { id } = request.params;
-    const owner = ownerFilter(principal, 2);
-
-    const agents = await database.query<{ id: string }>(
-      `DELETE FROM agents WHERE id = $1${owner.sql} RETURNING id`,
-      [id, ...owner.params],
-    );
-    const devices = await database.query<{ id: string }>(
-      `DELETE FROM devices WHERE id = $1${owner.sql} RETURNING id`,
-      [id, ...owner.params],
-    );
-
-    if (agents.rows.length === 0 && devices.rows.length === 0) {
-      return reply.code(404).send({ error: "Device not found" });
+    if (!(await modules.devices.remove(request.params.id, userId))) {
+      return reply.code(404).send({ error: PC_NOT_FOUND });
     }
 
     return { success: true, message: "Device removed" };
   });
 
   app.get<{ Params: { id: string } }>("/api/devices/:id/status", async (request, reply) => {
-    const principal = await ensureAuthorized(modules, database, request, reply);
-    if (!principal) {
+    const userId = await requireUser(database, request, reply);
+    if (!userId) {
       return;
     }
-    const { id } = request.params;
-    const owner = ownerFilter(principal, 2);
-
-    const agentResult = await database.query<{ status: string; last_seen_at: string | Date }>(
-      `SELECT status, last_seen_at FROM agents WHERE id = $1${owner.sql}`,
-      [id, ...owner.params],
-    );
-
-    if (agentResult.rows.length === 0) {
-      return reply.code(404).send({ error: "Agent not found" });
+    const agent = (await modules.devices.listAgents(userId)).find((candidate) => candidate.id === request.params.id);
+    if (!agent) {
+      return reply.code(404).send({ error: PC_NOT_FOUND });
     }
-
-    const row = agentResult.rows[0]!;
-    return {
-      status: row.status,
-      lastSeen: row.last_seen_at instanceof Date ? row.last_seen_at.toISOString() : row.last_seen_at,
-    };
+    return { status: agent.status, lastSeen: agent.lastSeenAt };
   });
 }
 
-/** Limits a query to the user's own rows; the operator sees every row. */
-function ownerFilter(principal: Principal, parameterIndex: number): { sql: string; params: string[] } {
-  return principal.kind === "user"
-    ? { sql: ` AND user_id = $${parameterIndex}`, params: [principal.userId] }
-    : { sql: "", params: [] };
-}
-
-/**
- * A signed-in user sends `Authorization: Bearer <jwt>`; the operator and older
- * clients send `x-raiko-token`. Replies 401 and returns null otherwise.
- */
-export async function ensureAuthorized(
-  modules: ModuleContainer,
+/** The account behind `Authorization: Bearer <sign-in>`. Replies 401 and returns null for anyone else, PCs included. */
+export async function requireUser(
   database: PostgresDatabase,
   request: FastifyRequest,
   reply: FastifyReply,
-): Promise<Principal | null> {
-  const authorization = request.headers.authorization;
-  let principal: Principal | null;
-  if (authorization?.startsWith("Bearer ")) {
-    const claims = verifyJWT(authorization.slice("Bearer ".length));
-    principal = claims ? { kind: "user", userId: claims.userId } : null;
-  } else {
-    const header = request.headers["x-raiko-token"];
-    principal = await resolvePrincipal(typeof header === "string" ? header : undefined, {
-      auth: modules.auth,
-      database,
-    });
-  }
-
-  if (!principal) {
+): Promise<string | null> {
+  const principal = await resolvePrincipal(bearerToken(request.headers.authorization), database);
+  if (principal?.kind !== "user") {
     reply.code(401).send({ error: NOT_SIGNED_IN });
+    return null;
   }
-  return principal;
+  return principal.userId;
 }

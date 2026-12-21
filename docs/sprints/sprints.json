@@ -337,6 +337,46 @@
           "status": "planned",
           "title": "Format all Dart code and make the format check block CI",
           "tests": "dart format --set-exit-if-changed passes on every Dart package; workflows.test.mjs checks the step is no longer a warning."
+        },
+        {
+          "id": "SP04-C09",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "No shared token: people use their own sign-in, and each PC gets its own secret",
+          "tests": "A PC enrolls by itself and only a hash of its secret is stored; any other token is refused; a PC speaks only for itself; removing a PC ends its secret; opening the app renews the sign-in."
+        },
+        {
+          "id": "SP04-C10",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "planned",
+          "title": "The agent sets itself up: no address, token or config file, and its secret is encrypted on disk",
+          "tests": "A first start enrolls and shows a code; a second start reuses the saved secret; a removed PC enrolls again; an outage never drops the secret; the secret is not readable in the file."
+        },
+        {
+          "id": "SP04-C11",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "The app needs only a sign-in and a scan: no address or token fields, and plain words everywhere",
+          "tests": "Widget tests: no address or token field is shown; an empty list offers Add a PC; restart and shutdown ask first; a PC that is off says so."
+        },
+        {
+          "id": "SP04-C12",
+          "repo": "raiko",
+          "area": "desktop",
+          "status": "planned",
+          "title": "The desktop app signs in with an account and controls the same PCs as the phone",
+          "tests": "Widget tests: signed out shows the sign-in form; a stored sign-in skips it; signing out clears it."
+        },
+        {
+          "id": "SP04-C13",
+          "repo": "raiko",
+          "area": "release",
+          "status": "planned",
+          "title": "Installers ask no questions: one click on Windows, one file on Linux",
+          "tests": "installer tests: no address or token prompt and no config with a token is shipped; starting at sign-in is a choice that is off by default."
         }
       ]
     },

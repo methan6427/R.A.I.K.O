@@ -30,6 +30,7 @@ test("DeviceRegistry tracks registration and heartbeats", () => {
     platform: "android",
     kind: "mobile",
     socket: deviceSocket as unknown as WebSocket,
+    ownerId: "alice",
   });
   registry.registerAgent({
     id: "agent-01",
@@ -78,6 +79,7 @@ test("DeviceRegistry exposes device and agent sockets separately", () => {
     platform: "android",
     kind: "mobile",
     socket: deviceSocket as unknown as WebSocket,
+    ownerId: "alice",
   });
   registry.registerAgent({
     id: "agent-03",

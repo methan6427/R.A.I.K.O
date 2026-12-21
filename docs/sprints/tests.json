@@ -96,10 +96,6 @@
       {
         "file": "apps/backend/src/middleware/auth.test.ts",
         "name": "the JWT guard refuses missing, malformed and expired tokens"
-      },
-      {
-        "file": "apps/backend/src/middleware/auth.test.ts",
-        "name": "an API key resolves only to its own user, and a revoked key is refused"
       }
     ],
     "SP04-C03": [
@@ -135,11 +131,7 @@
       },
       {
         "file": "apps/backend/src/server/ownership.test.ts",
-        "name": "heartbeats keep the owner, and a PC owned by someone else cannot be taken over"
-      },
-      {
-        "file": "apps/backend/src/server/ownership.test.ts",
-        "name": "a socket with no valid token is refused"
+        "name": "heartbeats keep the owner, and only for the PC that sends them"
       }
     ],
     "SP04-C05": [
@@ -179,7 +171,7 @@
       },
       {
         "file": "apps/backend/src/server/claim.test.ts",
-        "name": "only the PC or its owner gets a code, and only a signed-in user claims"
+        "name": "only the PC itself gets a code, and only a signed-in user claims"
       },
       {
         "file": "apps/mobile/test/devices/device_claim_test.dart",
@@ -248,6 +240,44 @@
       {
         "file": "scripts/test/workflows.test.mjs",
         "name": "Dart formatting blocks CI"
+      }
+    ],
+    "SP04-C09": [
+      {
+        "file": "apps/backend/src/modules/auth/auth-routes.test.ts",
+        "name": "opening the app renews the sign-in, until the account is gone"
+      },
+      {
+        "file": "apps/backend/src/server/claim.test.ts",
+        "name": "a PC on an account gives out no code, so nobody at its screen can take it"
+      },
+      {
+        "file": "apps/backend/src/server/credentials.test.ts",
+        "name": "a new PC enrolls by itself, and only a hash of its secret is stored"
+      },
+      {
+        "file": "apps/backend/src/server/credentials.test.ts",
+        "name": "nothing but a sign-in or a PC's own secret gets in"
+      },
+      {
+        "file": "apps/backend/src/server/credentials.test.ts",
+        "name": "removing a PC ends its secret and its connection"
+      },
+      {
+        "file": "apps/backend/src/server/credentials.test.ts",
+        "name": "a PC that is off stays in the list, and keeps the name it was given"
+      },
+      {
+        "file": "apps/backend/src/server/credentials.test.ts",
+        "name": "when the database is down a PC is not told that its secret is wrong"
+      },
+      {
+        "file": "apps/backend/src/server/ownership.test.ts",
+        "name": "a PC speaks only for itself, whatever ID it sends"
+      },
+      {
+        "file": "apps/backend/src/server/ownership.test.ts",
+        "name": "a phone cannot take a PC's ID or another account's phone"
       }
     ],
     "SP05-C01": [

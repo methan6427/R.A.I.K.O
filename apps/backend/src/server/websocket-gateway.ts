@@ -9,6 +9,7 @@ import {
   type AckPayload,
   type ActivitySnapshotPayload,
   type AgentRegisterPayload,
+  type AgentStatusPayload,
   type CommandReceivedPayload,
   type CommandResultPayload,
   type CommandResultSavedPayload,
@@ -23,10 +24,11 @@ import {
 import { Logger } from "../core/logger.js";
 import type { ModuleContainer } from "./module-container.js";
 import type { DatabaseClient } from "../database/database.js";
-import { canAccess, principalKey, resolvePrincipal, type Principal } from "../modules/auth/principal.js";
+import { PC_NOT_FOUND, SERVER_FAILED } from "./errors.js";
+import { bearerToken, resolvePrincipal, type Principal } from "../modules/auth/principal.js";
 
-/** Who each open socket acts for, decided once when it connects. */
-const socketPrincipals = new WeakMap<WebSocket, Principal>();
+/** The account behind each open app socket, decided once when it connects. */
+const socketUsers = new WeakMap<WebSocket, string>();
 
 type UpgradeRequest = IncomingMessage & { raikoPrincipal?: Principal };
 
@@ -37,7 +39,7 @@ export function attachWebSocketGateway(
   server: Server,
   modules: ModuleContainer,
   logger: Logger,
-  database?: DatabaseClient,
+  database: DatabaseClient,
   pingMs = PING_MS,
 ): void {
   const refreshApps = () => {
@@ -45,19 +47,22 @@ export function attachWebSocketGateway(
       logger.error("Failed to send snapshots after a change", serializeError(error));
     });
   };
-  modules.devices.onChange(refreshApps);
+  modules.devices.onChange((claimedAgentId) => {
+    const claimed = claimedAgentId ? modules.registry.getAgent(claimedAgentId) : undefined;
+    if (claimed) {
+      sendAgentStatus(claimed.socket, true);
+    }
+    refreshApps();
+  });
   modules.commands.onChange(refreshApps);
 
   const wss = new WebSocketServer({
     server,
     path: "/ws",
-    // The token is a signed-in user's JWT, an agent's API key, or the shared operator token.
+    // A signed-in user's token or a PC's own credential, only ever in the header:
+    // addresses end up in logs.
     verifyClient: (info, done) => {
-      const url = new URL(info.req.url ?? "/ws", "ws://localhost");
-      const header = info.req.headers["x-raiko-token"];
-      const token = url.searchParams.get("token") ?? (typeof header === "string" ? header : undefined);
-
-      void resolvePrincipal(token, { auth: modules.auth, database })
+      void resolvePrincipal(bearerToken(info.req.headers.authorization), database)
         .then((principal) => {
           if (!principal) {
             logger.warn("Rejected websocket upgrade due to invalid token", {
@@ -99,7 +104,9 @@ export function attachWebSocketGateway(
       socket.close(1008, "Unauthorized");
       return;
     }
-    socketPrincipals.set(socket, principal);
+    if (principal.kind === "user") {
+      socketUsers.set(socket, principal.userId);
+    }
 
     logger.info("Socket connected", {
       remoteAddress: request.socket.remoteAddress,
@@ -107,9 +114,13 @@ export function attachWebSocketGateway(
     });
 
     socket.on("message", (raw) => {
-      void handleMessage(modules, socket, principal, raw.toString(), logger).catch((error) => {
+      const handled =
+        principal.kind === "user"
+          ? handleAppMessage(modules, socket, principal.userId, raw.toString(), logger)
+          : handleAgentMessage(modules, socket, principal.agentId, raw.toString(), logger);
+      void handled.catch((error: unknown) => {
         logger.error("Failed to handle websocket message", serializeError(error));
-        sendError(socket, error instanceof Error ? error.message : "Invalid payload");
+        sendError(socket, SERVER_FAILED);
       });
     });
 
@@ -121,35 +132,27 @@ export function attachWebSocketGateway(
   });
 }
 
-async function handleMessage(
+/** What a phone or desktop app may do, always as the account it signed in to. */
+async function handleAppMessage(
   modules: ModuleContainer,
   socket: WebSocket,
-  principal: Principal,
+  userId: string,
   text: string,
   logger: Logger,
 ): Promise<void> {
-  const envelope = JSON.parse(text) as RaikoEnvelope<unknown>;
+  const envelope = parseEnvelope(text);
 
-  switch (envelope.type) {
+  switch (envelope?.type) {
     case ClientEventType.DeviceRegister: {
       const payload = envelope.payload as DeviceRegisterPayload;
-      await modules.devices.registerDevice(payload, socket, principal);
-      await modules.activity.track("device.register", payload.deviceId, payload.name);
-      sendAck(socket, `Device ${payload.name} registered.`);
-      await broadcastSnapshots(modules);
-      return;
-    }
-    case ClientEventType.AgentRegister: {
-      const payload = envelope.payload as AgentRegisterPayload;
-      const registration = await modules.devices.registerAgent(payload, socket, principal);
+      const registration = await modules.devices.registerDevice(payload, socket, userId);
       if (!registration.ok) {
         sendError(socket, registration.message);
-        socket.close(1008, "Agent belongs to another account");
+        socket.close(1008, "Device ID is taken");
         return;
       }
-      await modules.activity.track("agent.register", payload.agentId, payload.name);
-      sendAck(socket, `Agent ${payload.name} registered.`);
-      await modules.commands.resume(payload.agentId);
+      await modules.activity.track("device.register", payload.deviceId, payload.name);
+      sendAck(socket, `Device ${payload.name} registered.`);
       await broadcastSnapshots(modules);
       return;
     }
@@ -159,13 +162,14 @@ async function handleMessage(
         sendError(socket, `Unsupported command: ${String(payload.action)}`);
         return;
       }
-      // Someone else's agent looks the same as one that does not exist.
-      if (!(await modules.devices.canAccessAgent(principal, payload.targetAgentId))) {
-        sendError(socket, `Agent ${payload.targetAgentId} not found.`);
+      if (!(await modules.devices.ownsAgent(userId, payload.targetAgentId))) {
+        sendError(socket, PC_NOT_FOUND);
         return;
       }
 
-      const result = await modules.commands.dispatch(payload);
+      // Recorded as sent by this app, not by whichever device the message names.
+      const sourceDeviceId = modules.registry.clientIdOf(socket) ?? userId;
+      const result = await modules.commands.dispatch({ ...payload, sourceDeviceId });
       if (!result.ok) {
         sendError(socket, result.message);
       } else {
@@ -175,51 +179,103 @@ async function handleMessage(
       await broadcastSnapshots(modules);
       return;
     }
+    case ClientEventType.Heartbeat:
+      await handleHeartbeat(modules, socket, envelope.payload as HeartbeatPayload, logger);
+      return;
+    default:
+      sendError(socket, `Unknown event type: ${String(envelope?.type)}`);
+  }
+}
+
+/** What a PC may do, always as the one its credential belongs to. */
+async function handleAgentMessage(
+  modules: ModuleContainer,
+  socket: WebSocket,
+  agentId: string,
+  text: string,
+  logger: Logger,
+): Promise<void> {
+  const envelope = parseEnvelope(text);
+
+  switch (envelope?.type) {
+    case ClientEventType.AgentRegister: {
+      const registration = await modules.devices.registerAgent(
+        agentId,
+        envelope.payload as AgentRegisterPayload,
+        socket,
+      );
+      if (!registration.ok) {
+        sendError(socket, registration.message);
+        socket.close(4001, "removed");
+        return;
+      }
+      await modules.activity.track("agent.register", agentId, registration.name);
+      sendAck(socket, `Agent ${registration.name} registered.`);
+      sendAgentStatus(socket, registration.owned);
+      await modules.commands.resume(agentId);
+      await broadcastSnapshots(modules);
+      return;
+    }
     case ClientEventType.CommandReceived: {
       const payload = envelope.payload as CommandReceivedPayload;
-      if (payload.agentId === modules.registry.clientIdOf(socket)) {
-        await modules.commands.markReceived(payload.commandId, payload.agentId);
-      }
+      await modules.commands.markReceived(payload.commandId, agentId);
       return;
     }
     case ClientEventType.CommandResult: {
-      const payload = envelope.payload as CommandResultPayload;
+      const payload: CommandResultPayload = { ...(envelope.payload as CommandResultPayload), agentId };
       const recorded = await modules.commands.recordResult(payload);
       // Said for an unknown command too: resending that one would never help.
-      if (modules.registry.getAgent(payload.agentId)?.resumesCommands) {
+      if (modules.registry.getAgent(agentId)?.resumesCommands) {
         const saved: CommandResultSavedPayload = { commandId: payload.commandId };
         send(socket, ServerEventType.CommandResultSaved, saved);
       }
       if (!recorded) {
         logger.warn("Rejected unknown command result", {
           commandId: payload.commandId,
-          agentId: payload.agentId,
+          agentId,
           action: payload.action,
           status: payload.status,
         });
         return;
       }
 
-      await broadcastCommandResult(modules, payload, socket);
+      await broadcastCommandResult(modules, payload);
       await broadcastSnapshots(modules);
       return;
     }
-    case ClientEventType.Heartbeat: {
-      const payload = envelope.payload as HeartbeatPayload;
-      // A socket keeps only itself alive, never another client.
-      if (payload.clientId !== modules.registry.clientIdOf(socket)) {
-        logger.warn("Ignored heartbeat for a client this socket did not register", {
-          clientId: payload.clientId,
-        });
-        return;
-      }
-      await modules.devices.markHeartbeat(payload.clientId, payload.status, payload.sentAt);
-      await modules.activity.track("heartbeat", payload.clientId, payload.status);
-      await broadcastSnapshots(modules);
+    case ClientEventType.Heartbeat:
+      await handleHeartbeat(modules, socket, envelope.payload as HeartbeatPayload, logger);
       return;
-    }
     default:
-      sendError(socket, `Unknown event type: ${String(envelope.type)}`);
+      sendError(socket, `Unknown event type: ${String(envelope?.type)}`);
+  }
+}
+
+async function handleHeartbeat(
+  modules: ModuleContainer,
+  socket: WebSocket,
+  payload: HeartbeatPayload,
+  logger: Logger,
+): Promise<void> {
+  // A socket keeps only itself alive, never another client.
+  if (payload.clientId !== modules.registry.clientIdOf(socket)) {
+    logger.warn("Ignored heartbeat for a client this socket did not register", {
+      clientId: payload.clientId,
+    });
+    return;
+  }
+  await modules.devices.markHeartbeat(payload.clientId, payload.status, payload.sentAt);
+  await modules.activity.track("heartbeat", payload.clientId, payload.status);
+  await broadcastSnapshots(modules);
+}
+
+/** undefined for anything that is not a JSON message with a payload. */
+function parseEnvelope(text: string): RaikoEnvelope<unknown> | undefined {
+  try {
+    const envelope = JSON.parse(text) as RaikoEnvelope<unknown> | null;
+    return typeof envelope?.payload === "object" && envelope.payload !== null ? envelope : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -239,31 +295,30 @@ async function handleClose(modules: ModuleContainer, socket: WebSocket, logger: 
 
 /** Each device gets the devices, agents, activity and commands its account can see. */
 async function broadcastSnapshots(modules: ModuleContainer): Promise<void> {
-  const groups = new Map<string, { principal: Principal; sockets: WebSocket[] }>();
+  const groups = new Map<string, WebSocket[]>();
   for (const socket of modules.registry.listDeviceSockets()) {
-    const principal = socketPrincipals.get(socket);
-    if (!principal) {
+    const userId = socketUsers.get(socket);
+    if (!userId) {
       continue;
     }
-    const key = principalKey(principal);
-    const group = groups.get(key);
-    if (group) {
-      group.sockets.push(socket);
+    const sockets = groups.get(userId);
+    if (sockets) {
+      sockets.push(socket);
     } else {
-      groups.set(key, { principal, sockets: [socket] });
+      groups.set(userId, [socket]);
     }
   }
 
   await Promise.all(
-    [...groups.values()].map(async ({ principal, sockets }) => {
+    [...groups.entries()].map(async ([userId, sockets]) => {
       const [agents, activityEntries, commandEntries] = await Promise.all([
-        modules.devices.listAgents(principal),
-        modules.activity.list(principal),
-        modules.commands.list(principal),
+        modules.devices.listAgents(userId),
+        modules.activity.list(userId),
+        modules.commands.list(userId),
       ]);
 
       const deviceState: DeviceStatePayload = {
-        devices: modules.devices.listDevices(principal),
+        devices: modules.devices.listDevices(userId),
         agents,
       };
       const activity: ActivitySnapshotPayload = {
@@ -283,21 +338,19 @@ async function broadcastSnapshots(modules: ModuleContainer): Promise<void> {
 async function broadcastCommandResult(
   modules: ModuleContainer,
   payload: CommandResultPayload,
-  except?: WebSocket,
 ): Promise<void> {
   const ownerId = await modules.devices.agentOwner(payload.agentId);
-  const sockets = modules.registry.listDeviceSockets().filter((socket) => {
-    const principal = socketPrincipals.get(socket);
-    return principal !== undefined && canAccess(principal, ownerId);
-  });
-  broadcast(sockets, ServerEventType.CommandResult, payload, except);
+  if (!ownerId) {
+    return;
+  }
+  const sockets = modules.registry.listDeviceSockets().filter((socket) => socketUsers.get(socket) === ownerId);
+  broadcast(sockets, ServerEventType.CommandResult, payload);
 }
 
 function broadcast<TPayload>(
   sockets: WebSocket[],
   type: ServerEventType,
   payload: TPayload,
-  except?: WebSocket,
 ): void {
   const serialized = JSON.stringify({
     type,
@@ -305,7 +358,7 @@ function broadcast<TPayload>(
   } satisfies RaikoEnvelope<TPayload>);
 
   for (const socket of sockets) {
-    if (socket !== except && socket.readyState === socket.OPEN) {
+    if (socket.readyState === socket.OPEN) {
       socket.send(serialized);
     }
   }
@@ -314,6 +367,11 @@ function broadcast<TPayload>(
 function send<TPayload>(socket: WebSocket, type: ServerEventType, payload: TPayload): void {
   const event: RaikoEnvelope<TPayload> = { type, payload };
   socket.send(JSON.stringify(event));
+}
+
+function sendAgentStatus(socket: WebSocket, owned: boolean): void {
+  const payload: AgentStatusPayload = { owned };
+  send(socket, ServerEventType.AgentStatus, payload);
 }
 
 function sendAck(socket: WebSocket, message: string): void {

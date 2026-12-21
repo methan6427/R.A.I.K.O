@@ -42,7 +42,8 @@ services:
       RAIKO_PORT: 8080
 
       # Security
-      RAIKO_AUTH_TOKEN: ${RAIKO_AUTH_TOKEN:-change-me-in-production}
+      # Signs people's sign-ins. No default: whoever knows it can sign in as anyone.
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env, for example with openssl rand -hex 32}
 
       # TTS Configuration
       PIPER_HOME: /app/piper

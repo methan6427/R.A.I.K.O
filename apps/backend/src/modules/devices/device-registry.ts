@@ -3,8 +3,8 @@ import { AgentCommand, type AgentSummary, type ConnectionStatus, type DeviceSumm
 
 export interface ConnectedDevice extends DeviceSummary {
   socket: WebSocket;
-  /** Account the device signed in as; null for the shared operator token. Never sent to clients. */
-  ownerId: string | null;
+  /** Account the device signed in as. Never sent to clients. */
+  ownerId: string;
 }
 
 export interface ConnectedAgent extends AgentSummary {
@@ -31,14 +31,13 @@ export class DeviceRegistry {
     platform: string;
     kind: "mobile" | "desktop";
     socket: WebSocket;
-    ownerId?: string | null;
+    ownerId: string;
   }): ConnectedDevice {
     this.dropExistingSocket(device.id, "device");
 
     const now = new Date().toISOString();
     const connected: ConnectedDevice = {
       ...device,
-      ownerId: device.ownerId ?? null,
       status: "online",
       connectedAt: now,
       lastSeenAt: now,
@@ -120,6 +119,15 @@ export class DeviceRegistry {
     }
   }
 
+  /** Forgets a removed PC at once and closes its connection. */
+  dropAgent(agentId: string): void {
+    const agent = this.agents.get(agentId);
+    if (agent) {
+      this.agents.delete(agentId);
+      agent.socket.close(4001, "removed");
+    }
+  }
+
   /** The id a socket registered under, so it can only speak for itself. */
   clientIdOf(socket: WebSocket): string | undefined {
     for (const device of this.devices.values()) {
@@ -143,6 +151,13 @@ export class DeviceRegistry {
     }
   }
 
+  renameAgent(agentId: string, name: string): void {
+    const agent = this.agents.get(agentId);
+    if (agent) {
+      agent.name = name;
+    }
+  }
+
   getAgent(agentId: string): ConnectedAgent | undefined {
     return this.agents.get(agentId);
   }
@@ -159,7 +174,7 @@ export class DeviceRegistry {
     return this.listOwnedAgents().map(({ ownerId: _ownerId, ...agent }) => agent);
   }
 
-  listOwnedDevices(): (DeviceSummary & { ownerId: string | null })[] {
+  listOwnedDevices(): (DeviceSummary & { ownerId: string })[] {
     return Array.from(this.devices.values()).map(({ socket: _socket, ...device }) => ({ ...device }));
   }
 

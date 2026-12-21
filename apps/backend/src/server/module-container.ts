@@ -3,7 +3,6 @@ import type { PostgresDatabase } from "../database/database.js";
 import type { Logger } from "../core/logger.js";
 import { ActivityModule } from "../modules/activity/activity.module.js";
 import { PostgresActivityRepository } from "../modules/activity/activity.repository.js";
-import { AuthModule } from "../modules/auth/auth.module.js";
 import { AutomationModule } from "../modules/automation/automation.module.js";
 import { CommandDispatcher } from "../modules/commands/command-dispatcher.js";
 import { CommandsModule } from "../modules/commands/commands.module.js";
@@ -19,7 +18,6 @@ import { VoiceModule } from "../modules/voice/voice.module.js";
 import { IntentParser } from "../modules/intent/intent-parser.js";
 
 export class ModuleContainer {
-  readonly auth: AuthModule;
   readonly activity: ActivityModule;
   readonly registry: DeviceRegistry;
   readonly devices: DevicesModule;
@@ -31,7 +29,6 @@ export class ModuleContainer {
   readonly intent: IntentParser;
 
   private constructor(params: {
-    auth: AuthModule;
     activity: ActivityModule;
     registry: DeviceRegistry;
     devices: DevicesModule;
@@ -42,7 +39,6 @@ export class ModuleContainer {
     voice: VoiceModule;
     intent: IntentParser;
   }) {
-    this.auth = params.auth;
     this.activity = params.activity;
     this.registry = params.registry;
     this.devices = params.devices;
@@ -61,7 +57,6 @@ export class ModuleContainer {
       logger: Logger;
     },
   ): Promise<ModuleContainer> {
-    const auth = new AuthModule(config.authToken);
     const registry = new DeviceRegistry();
     const activity = new ActivityModule(
       new PostgresActivityRepository(dependencies.database),
@@ -77,7 +72,6 @@ export class ModuleContainer {
     const devices = new DevicesModule(
       devicesRepository,
       registry,
-      users.defaultUserId,
       dependencies.logger.child("devices"),
     );
     const commands = new CommandsModule(
@@ -100,7 +94,6 @@ export class ModuleContainer {
     await commands.start();
 
     return new ModuleContainer({
-      auth,
       activity,
       registry,
       devices,

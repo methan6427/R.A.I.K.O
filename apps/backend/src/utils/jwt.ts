@@ -6,7 +6,8 @@ export interface JwtPayload {
   isAdmin: boolean;
 }
 
-const JWT_EXPIRY = 7 * 24 * 60 * 60; // 7 days in seconds
+/** 30 days in seconds. The apps trade a sign-in for a new one long before (POST /auth/refresh). */
+const JWT_EXPIRY = 30 * 24 * 60 * 60;
 
 function getSecret(): string {
   const secret = process.env.JWT_SECRET;

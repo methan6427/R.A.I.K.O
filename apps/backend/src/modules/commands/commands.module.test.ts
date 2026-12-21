@@ -189,7 +189,7 @@ test("CommandsModule queues and dispatches commands to connected agents", async 
   });
 
   assert.equal(result.ok, true);
-  assert.equal((await commands.list())[0]?.status, "pending");
+  assert.equal((await commands.list("alice"))[0]?.status, "pending");
 
   const envelope = JSON.parse(socket.messages[0] ?? "") as RaikoEnvelope<{ action: AgentCommand }>;
   assert.equal(envelope.type, ServerEventType.CommandDispatch);
@@ -213,7 +213,7 @@ test("CommandsModule marks failed dispatches when the agent is offline", async (
   });
 
   assert.equal(result.ok, false);
-  assert.equal((await commands.list())[0]?.status, "failed");
+  assert.equal((await commands.list("alice"))[0]?.status, "failed");
 });
 
 test("CommandsModule records command results", async () => {
@@ -241,8 +241,8 @@ test("CommandsModule records command results", async () => {
     completedAt: "2026-03-29T10:05:00.000Z",
   });
 
-  assert.equal((await commands.list())[0]?.status, "success");
-  assert.equal((await commands.list())[0]?.output, "done");
+  assert.equal((await commands.list("alice"))[0]?.status, "success");
+  assert.equal((await commands.list("alice"))[0]?.output, "done");
 });
 
 test("CommandsModule ignores unknown command results", async () => {
@@ -264,6 +264,6 @@ test("CommandsModule ignores unknown command results", async () => {
   });
 
   assert.equal(recorded, false);
-  assert.deepEqual(await commands.list(), []);
-  assert.deepEqual(await activity.list(), []);
+  assert.deepEqual(await commands.list("alice"), []);
+  assert.deepEqual(await activity.list("alice"), []);
 });

@@ -17,11 +17,8 @@ export interface UpsertDeviceConnectionInput {
   lastSeenAt: string;
 }
 
-export interface UpsertAgentConnectionInput {
+export interface AgentConnectionInput {
   id: string;
-  /** Claims an unowned agent. An agent that already has an owner keeps it. */
-  userId?: string;
-  name: string;
   platform: string;
   supportedCommands: AgentCommand[];
   connectedAt: string;
@@ -40,12 +37,30 @@ export interface StoredAgent {
   lastSeenAt: Date;
 }
 
+export interface EnrolledAgent {
+  id: string;
+  name: string;
+  platform: string;
+  credentialHash: string;
+  enrolledAt: string;
+}
+
 export interface DevicesRepository {
+  /** A new PC with its own credential, not yet on any account. */
+  createAgent(agent: EnrolledAgent): Promise<void>;
+  /** Forgets PCs that enrolled, were never added to an account and have not been seen since. */
+  deleteUnclaimedAgents(lastSeenBefore: string): Promise<number>;
   upsertDeviceConnection(input: UpsertDeviceConnectionInput): Promise<DeviceSummary>;
-  upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<OwnedAgentSummary>;
+  /** undefined when the PC was removed in the meantime. */
+  markAgentConnected(input: AgentConnectionInput): Promise<OwnedAgentSummary | undefined>;
   /** undefined when there is no such agent, null when it has no owner. */
   getAgentOwner(agentId: string): Promise<string | null | undefined>;
   setAgentOwner(agentId: string, userId: string): Promise<void>;
+  /** False when that account has no such PC. */
+  renameAgent(agentId: string, userId: string, name: string): Promise<boolean>;
+  /** Deletes the PC, which also ends its credential. False when that account has no such PC. */
+  deleteAgent(agentId: string, userId: string): Promise<boolean>;
+  deleteDevice(deviceId: string, userId: string): Promise<boolean>;
   /** An agent whether it is online or not; undefined when it never registered. */
   findAgent(agentId: string): Promise<StoredAgent | undefined>;
   reconcileStartupState(disconnectedAt: string): Promise<{
@@ -55,8 +70,8 @@ export interface DevicesRepository {
   markHeartbeat(clientId: string, status: ConnectionStatus, sentAt: string): Promise<void>;
   markDeviceDisconnected(deviceId: string, disconnectedAt: string): Promise<void>;
   markAgentDisconnected(agentId: string, disconnectedAt: string): Promise<void>;
-  listOnlineDevices(): Promise<DeviceSummary[]>;
-  listOnlineAgents(): Promise<OwnedAgentSummary[]>;
+  /** Every PC on the account, online or not. */
+  listAgentsOf(userId: string): Promise<AgentSummary[]>;
 }
 
 interface DeviceRow extends QueryResultRow {
@@ -158,50 +173,58 @@ export class PostgresDevicesRepository implements DevicesRepository {
     return mapDeviceRow(result.rows[0]!);
   }
 
-  async upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<OwnedAgentSummary> {
+  async createAgent(agent: EnrolledAgent): Promise<void> {
+    await this.database.query(
+      `
+        INSERT INTO agents (id, name, platform, status, supported_commands, connected_at, last_seen_at, credential_hash)
+        VALUES ($1, $2, $3, 'offline', '[]', $4, $4, $5)
+      `,
+      [agent.id, agent.name, agent.platform, agent.enrolledAt, agent.credentialHash],
+    );
+  }
+
+  async deleteUnclaimedAgents(lastSeenBefore: string): Promise<number> {
+    const result = await this.database.query(
+      `
+        DELETE FROM agents
+        WHERE user_id IS NULL
+          AND credential_hash IS NOT NULL
+          AND status = 'offline'
+          AND last_seen_at < $1
+      `,
+      [lastSeenBefore],
+    );
+    return result.rowCount ?? 0;
+  }
+
+  async markAgentConnected(input: AgentConnectionInput): Promise<OwnedAgentSummary | undefined> {
+    // The name stays as it is: the owner may have renamed the PC in the app.
     const result = await this.database.query<AgentRow>(
       `
-        INSERT INTO agents (
-          id,
-          name,
-          platform,
-          status,
-          supported_commands,
-          mac_address,
-          connected_at,
-          last_seen_at,
-          disconnected_at,
-          updated_at,
-          user_id
-        )
-        VALUES ($1, $2, $3, 'online', $4, $5, $6, $7, NULL, NOW(), $8)
-        ON CONFLICT (id)
-        DO UPDATE SET
-          name = EXCLUDED.name,
-          platform = EXCLUDED.platform,
-          status = EXCLUDED.status,
-          supported_commands = EXCLUDED.supported_commands,
-          mac_address = COALESCE(EXCLUDED.mac_address, agents.mac_address),
-          connected_at = EXCLUDED.connected_at,
-          last_seen_at = EXCLUDED.last_seen_at,
-          disconnected_at = NULL,
-          updated_at = NOW(),
-          user_id = COALESCE(agents.user_id, EXCLUDED.user_id)
+        UPDATE agents
+        SET platform = $2,
+            status = 'online',
+            supported_commands = $3,
+            mac_address = COALESCE($4, mac_address),
+            connected_at = $5,
+            last_seen_at = $6,
+            disconnected_at = NULL,
+            updated_at = NOW()
+        WHERE id = $1
         RETURNING id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address, user_id
       `,
       [
         input.id,
-        input.name,
         input.platform,
         JSON.stringify(input.supportedCommands),
         input.macAddress ?? null,
         input.connectedAt,
         input.lastSeenAt,
-        input.userId ?? null,
       ],
     );
 
-    return mapAgentRow(result.rows[0]!);
+    const row = result.rows[0];
+    return row ? mapAgentRow(row) : undefined;
   }
 
   async getAgentOwner(agentId: string): Promise<string | null | undefined> {
@@ -214,6 +237,30 @@ export class PostgresDevicesRepository implements DevicesRepository {
 
   async setAgentOwner(agentId: string, userId: string): Promise<void> {
     await this.database.query(`UPDATE agents SET user_id = $2, updated_at = NOW() WHERE id = $1`, [agentId, userId]);
+  }
+
+  async renameAgent(agentId: string, userId: string, name: string): Promise<boolean> {
+    const result = await this.database.query<{ id: string }>(
+      `UPDATE agents SET name = $3, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING id`,
+      [agentId, userId, name],
+    );
+    return result.rows.length > 0;
+  }
+
+  async deleteAgent(agentId: string, userId: string): Promise<boolean> {
+    const result = await this.database.query<{ id: string }>(
+      `DELETE FROM agents WHERE id = $1 AND user_id = $2 RETURNING id`,
+      [agentId, userId],
+    );
+    return result.rows.length > 0;
+  }
+
+  async deleteDevice(deviceId: string, userId: string): Promise<boolean> {
+    const result = await this.database.query<{ id: string }>(
+      `DELETE FROM devices WHERE id = $1 AND user_id = $2 RETURNING id`,
+      [deviceId, userId],
+    );
+    return result.rows.length > 0;
   }
 
   async findAgent(agentId: string): Promise<StoredAgent | undefined> {
@@ -292,30 +339,23 @@ export class PostgresDevicesRepository implements DevicesRepository {
     );
   }
 
-  async listOnlineDevices(): Promise<DeviceSummary[]> {
-    const result = await this.database.query<DeviceRow>(
-      `
-        SELECT id, name, platform, kind, status, connected_at, last_seen_at
-        FROM devices
-        WHERE status = 'online'
-        ORDER BY connected_at DESC
-      `,
-    );
-
-    return result.rows.map(mapDeviceRow);
-  }
-
-  async listOnlineAgents(): Promise<OwnedAgentSummary[]> {
+  async listAgentsOf(userId: string): Promise<AgentSummary[]> {
+    // Rows without a credential are from before PCs had one; they can never connect again.
+    // (COALESCE, not IS NOT NULL: pg-mem answers that one wrongly on an indexed column.)
     const result = await this.database.query<AgentRow>(
       `
-        SELECT id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address, user_id
+        SELECT id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address
         FROM agents
-        WHERE status = 'online'
-        ORDER BY connected_at DESC
+        WHERE user_id = $1 AND COALESCE(credential_hash, '') <> ''
+        ORDER BY name, id
       `,
+      [userId],
     );
 
-    return result.rows.map(mapAgentRow);
+    return result.rows.map((row) => {
+      const { ownerId: _ownerId, ...agent } = mapAgentRow(row);
+      return agent;
+    });
   }
 }
 

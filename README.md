@@ -424,8 +424,7 @@ Build a release APK pointed at production:
 cd apps/mobile
 flutter build apk --release \
   --dart-define=RAIKO_BASE_HTTP_URL=https://raiko.<your-domain> \
-  --dart-define=RAIKO_WEBSOCKET_URL=wss://raiko.<your-domain>/ws \
-  --dart-define=RAIKO_AUTH_TOKEN=<token>
+  --dart-define=RAIKO_WEBSOCKET_URL=wss://raiko.<your-domain>/ws
 ```
 
 ## Deployment
@@ -445,7 +444,7 @@ handles Docker build, Let's Encrypt, and reverse-proxy automatically.
    ```
    RAIKO_DATABASE_URL=postgres://postgres:<pass>@raiko-db:5432/postgres
    RAIKO_DATABASE_SSL_MODE=disable
-   RAIKO_AUTH_TOKEN=<openssl rand -hex 32>
+   JWT_SECRET=<openssl rand -hex 32>
    ```
 4. Bind `raiko.<your-domain>`, enable Let's Encrypt, deploy.
 
@@ -468,7 +467,7 @@ pm2-startup install
 
 Backend (set in Coolify env tab or `apps/backend/.env`):
 - `RAIKO_DATABASE_URL` — Postgres connection string (required)
-- `RAIKO_AUTH_TOKEN` — strong shared secret (required for non-dev)
+- `JWT_SECRET` — long random string that signs sign-ins (required in production)
 - `RAIKO_DATABASE_SSL_MODE` — `disable` | `require` (default `disable`)
 - `RAIKO_HOST` / `RAIKO_PORT` — defaults `0.0.0.0` / `8080`
 - `RAIKO_RUN_MIGRATIONS` — `true` to auto-migrate on boot
