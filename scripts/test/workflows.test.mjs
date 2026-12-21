@@ -78,9 +78,10 @@ describe('[SP03-C04] CI keeps the contract branch protection relies on', () => {
   it('only calls npm scripts that exist', () => {
     const scripts = JSON.parse(read(path.join(ROOT, 'package.json'))).scripts;
     const tools = JSON.parse(read(path.join(ROOT, 'tools', 'package.json'))).scripts;
+    const portal = JSON.parse(read(path.join(ROOT, 'apps', 'portal', 'package.json'))).scripts;
     for (const { name, text } of workflows()) {
       for (const [, script] of text.matchAll(/npm run ([\w:-]+)/g)) {
-        assert.ok(script in scripts || script in tools, `${name} runs missing script ${script}`);
+        assert.ok(script in scripts || script in tools || script in portal, `${name} runs missing script ${script}`);
       }
     }
   });

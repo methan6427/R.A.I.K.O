@@ -253,7 +253,7 @@
           "id": "SP03-C07",
           "repo": "raiko",
           "area": "portal",
-          "status": "planned",
+          "status": "done",
           "title": "Sprints portal: the plan matched to real commits, their pipeline state, tests and releases",
           "tests": "match.test.ts: commits matched by ID across branches, legacy SHAs, plan and git disagreeing, releases by major.minor, tests from tests.json."
         },

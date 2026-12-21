@@ -1,0 +1,18 @@
+export function ago(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) return "";
+  const s = Math.round((now - Date.parse(iso)) / 1000);
+  if (s < 45) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+export const sha = (oid: string) => oid.slice(0, 7);
+
+export const repoShort = (full: string) => full.split("/")[1] ?? full;
+
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

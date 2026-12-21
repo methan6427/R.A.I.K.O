@@ -45,6 +45,24 @@
         "file": "scripts/test/release.test.mjs",
         "name": "a push to main releases only a new, finished, written-up version"
       }
+    ],
+    "SP03-C07": [
+      {
+        "file": "apps/portal/src/lib/match.test.ts",
+        "name": "commits are matched by the ID in their subject across branches"
+      },
+      {
+        "file": "apps/portal/src/lib/match.test.ts",
+        "name": "sprints from before commit IDs are matched by their SHA"
+      },
+      {
+        "file": "apps/portal/src/lib/match.test.ts",
+        "name": "the plan and git disagreeing is shown, and releases join their sprint by major.minor"
+      },
+      {
+        "file": "apps/portal/src/lib/match.test.ts",
+        "name": "tests come from tests.json and link to the branch the plan was read from"
+      }
     ]
   }
 }

@@ -9,7 +9,7 @@ and its tests start their name with the ID in brackets (`[SP03-C02] ...`).
 |---|---|---|---|---|
 | [SP01](#sp01) | 0.1.0 | Foundation | done | 8/8 |
 | [SP02](#sp02) | 0.2.1 | Voice and remote power | done | 11/11 |
-| [SP03](#sp03) | 0.3.0 | Pipeline and sprint tracking | in progress | 6/8 |
+| [SP03](#sp03) | 0.3.0 | Pipeline and sprint tracking | in progress | 7/8 |
 | [SP04](#sp04) | 0.4.0 | Accounts | planned | 0/8 |
 | [SP05](#sp05) | 0.5.0 | Always online | planned | 0/5 |
 | [SP06](#sp06) | 0.6.0 | Updates | planned | 0/5 |
@@ -67,7 +67,7 @@ Every push to adam is checked and promoted to test and review; main publishes a 
 | SP03-C04 | ci | done | CI: check (Node build and tests, sprint registry, Flutter analyze and tests) and build (debug APK, agent exe) | workflows.test.mjs: jobs are named check and build, no paths-ignore, tool versions pinned, every Dart package is checked. | 1 |
 | SP03-C05 | ci | done | Pipeline: a push to adam is merged into test, checked, then test and review move together | merge.test.mjs on throwaway repos: up-to-date, fast-forward, a merge commit with a pinned author and the same SHA twice, a conflict that lists its files. | 1 |
 | SP03-C06 | ci | done | CD: main publishes a GitHub release with the APK and the agent, signed with one fixed key | release.test.mjs: the version is read from package.json and must match the app, the notes file must exist, a released version is refused. | 1 |
-| SP03-C07 | portal | planned | Sprints portal: the plan matched to real commits, their pipeline state, tests and releases | match.test.ts: commits matched by ID across branches, legacy SHAs, plan and git disagreeing, releases by major.minor, tests from tests.json. | 0 |
+| SP03-C07 | portal | done | Sprints portal: the plan matched to real commits, their pipeline state, tests and releases | match.test.ts: commits matched by ID across branches, legacy SHAs, plan and git disagreeing, releases by major.minor, tests from tests.json. | 4 |
 | SP03-C08 | release | planned | One version in every package and app, then release 0.3.0 | versions.test.mjs: every package.json and pubspec.yaml has the same version, the build number is major*10000+minor*100+patch, docs/releases/v0.3.0.md exists. | 0 |
 
 ## SP04

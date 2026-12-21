@@ -196,3 +196,39 @@ jobs:
           path: tools/dist/raiko-agent.exe
           if-no-files-found: error
           retention-days: 3
+
+  # The sprints portal (apps/portal): its own lockfile, not an npm workspace.
+  portal:
+    name: portal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.base-sha == '' && 1 || 0 }}
+
+      - if: inputs.base-sha != ''
+        uses: ./.github/actions/merge-into
+        with:
+          base-sha: ${{ inputs.base-sha }}
+          head-sha: ${{ inputs.head-sha }}
+          message: ${{ inputs.message }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/portal/package-lock.json
+
+      - name: Install
+        working-directory: apps/portal
+        run: npm ci
+      - name: Matching tests
+        working-directory: apps/portal
+        run: npm test
+      - name: Lint
+        working-directory: apps/portal
+        run: npm run lint
+      - name: Build
+        working-directory: apps/portal
+        run: npm run build

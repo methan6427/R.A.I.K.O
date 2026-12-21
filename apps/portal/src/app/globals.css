@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-bg: #0b1020;
+  --color-panel: #121a2f;
+  --color-panel-2: #18233c;
+  --color-line: #24304d;
+  --color-text: #e6e8ee;
+  --color-muted: #8d97b0;
+  --color-faint: #5a6582;
+
+  --color-ok: #3fb950;
+  --color-bad: #f85149;
+  --color-warn: #d29922;
+  --color-run: #58a6ff;
+  --color-off: #6e7681;
+  --color-accent: #55e6ff;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+::selection {
+  background: #55e6ff44;
+}
+
+/* thin scrollbars inside panels */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 #58a6ff88;
+  }
+  100% {
+    box-shadow: 0 0 0 6px #58a6ff00;
+  }
+}
+
+.live {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+/* ---- Phones (narrower than Tailwind's sm, 640px) ----
+   These rules sit outside Tailwind's layers, so they win over the utility classes
+   on the same elements. */
+
+/* Tables marked .rtable become one card per row: the cell marked .rt-main goes
+   first on a line of its own, .rt-full takes a line of its own where it is, and
+   the other cells wrap under it, each with its column name from data-label. */
+@media (max-width: 639.98px) {
+  table.rtable {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .rtable thead {
+    display: none;
+  }
+  .rtable tbody {
+    display: block;
+  }
+  .rtable tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+  .rtable td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    text-align: left;
+  }
+  .rtable td.rt-main {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .rtable td.rt-full {
+    flex-basis: 100%;
+  }
+  .rtable td.rt-grow {
+    flex: 1 1 150px;
+  }
+  /* A card has room for the whole title, so it wraps instead of being cut. */
+  .rtable td.rt-main .truncate,
+  .rtable td.rt-full .truncate {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .rtable td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+
+  /* Text fields at 16px, so the phone's browser does not zoom in on them. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
