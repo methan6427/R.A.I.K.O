@@ -33,6 +33,12 @@
         "file": "scripts/test/workflows.test.mjs",
         "name": "CI keeps the contract branch protection relies on"
       }
+    ],
+    "SP03-C05": [
+      {
+        "file": "scripts/test/merge.test.mjs",
+        "name": "the pipeline brings adam onto test"
+      }
     ]
   }
 }

@@ -237,7 +237,7 @@
           "id": "SP03-C05",
           "repo": "raiko",
           "area": "ci",
-          "status": "planned",
+          "status": "done",
           "title": "Pipeline: a push to adam is merged into test, checked, then test and review move together",
           "tests": "merge.test.mjs on throwaway repos: up-to-date, fast-forward, a merge commit with a pinned author and the same SHA twice, a conflict that lists its files."
         },
