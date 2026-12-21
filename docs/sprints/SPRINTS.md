@@ -78,7 +78,7 @@ Each person signs up, verifies their email and sees only their own PCs. The code
 
 | ID | Area | Status | Work | Tests | Tagged tests |
 |---|---|---|---|---|---|
-| SP04-C01 | backend | planned | Migrations 0003 to 0006: user credentials, API keys, email verification tokens, agent owners | Migrations run on an empty database and on a 0.3 database; running them twice changes nothing. | 0 |
+| SP04-C01 | backend | planned | Migrations 0003 to 0006: user credentials, API keys, email verification tokens, agent owners | Migrations run on an empty database and on a 0.3 database; running them twice changes nothing. | 3 |
 | SP04-C02 | backend | planned | Password hashing, JWT and API-key helpers, and the auth middleware | Hashes verify and differ per user; expired, tampered and missing tokens are refused; an API key only reaches its own agent. | 0 |
 | SP04-C03 | backend | planned | Sign up, log in and verify email (Gmail SMTP from env, never in code) | Sign up, verify and log in end to end with a fake mailer; a used or expired link is refused; login is rate limited. | 0 |
 | SP04-C04 | backend | planned | Devices and agent registration belong to their owner | A user lists and commands only their own agents; another user's agent ID returns 404; heartbeats keep the owner. | 0 |

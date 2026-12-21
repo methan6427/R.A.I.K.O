@@ -70,6 +70,20 @@
         "name": "one version in every package and app"
       }
     ],
+    "SP04-C01": [
+      {
+        "file": "apps/backend/src/database/migrations.test.ts",
+        "name": "the accounts migrations build the schema on an empty database"
+      },
+      {
+        "file": "apps/backend/src/database/migrations.test.ts",
+        "name": "a 0.3 database upgrades in place and keeps its rows"
+      },
+      {
+        "file": "apps/backend/src/database/migrations.test.ts",
+        "name": "running the migrations a second time changes nothing"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

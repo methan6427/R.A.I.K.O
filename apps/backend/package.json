@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "test": "npm run build && node --test --experimental-test-isolation=none dist/modules/devices/device-registry.test.js dist/modules/commands/commands.module.test.js dist/server/persistence.integration.test.js dist/database/database.test.js",
+    "test": "npm run build && node --test --experimental-test-isolation=none dist/modules/devices/device-registry.test.js dist/modules/commands/commands.module.test.js dist/server/persistence.integration.test.js dist/database/database.test.js dist/database/migrations.test.js",
     "migrate": "tsx src/database/run-migrations.ts"
   },
   "dependencies": {
