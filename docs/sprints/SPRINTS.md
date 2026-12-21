@@ -99,7 +99,7 @@ The backend runs on Supabase Postgres and a free host that keeps WebSockets open
 | SP05-C02 | ops | planned | A free, always-on host that keeps WebSockets open (no Fly.io), with the choice written down | Health check green; an agent stays connected for 24 hours; a restart reconnects every agent within a minute. | 0 |
 | SP05-C03 | ci | planned | The backend deploys from main once CD has passed | release.test.mjs: deploy runs only after the release job; a failed deploy leaves the old version serving. | 0 |
 | SP05-C04 | mobile | planned | Apps and agent point at the hosted backend, with a server setting and a connection test | Widget test: a wrong URL shows why it failed; a right one shows connected. | 0 |
-| SP05-C05 | agent | planned | The agent rides out host restarts: backoff, resume, no lost commands | A command sent while the agent reconnects runs once after it is back; backoff grows and resets. | 0 |
+| SP05-C05 | agent | planned | The agent rides out host restarts: backoff, resume, no lost commands | A command sent while the agent reconnects runs once after it is back; backoff grows and resets. | 14 |
 | SP05-C06 | agent | planned | The agent runs on Linux: a linux-x64 binary with lock, sleep, restart and shutdown | agent-platform.test.mjs: Linux commands, fallbacks, refusals, config path and plain connection errors; CI starts the real binary on Ubuntu and sends it a dry-run lock. | 13 |
 
 ## SP06

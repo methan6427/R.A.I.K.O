@@ -13,11 +13,12 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { homedir, hostname } from 'node:os';
-import { dirname } from 'node:path';
+import { homedir, hostname, uptime } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import WebSocket from 'ws';
 import qrcode from 'qrcode-terminal';
+import { createAgentConnection } from './agent-connection.mjs';
+import { openJournal } from './command-journal.mjs';
 import { claimQrPayload, minutesLeft, requestClaimCode } from './claim.mjs';
 import {
   agentPlatform,
@@ -39,13 +40,14 @@ const SCRIPT_DIR = process.pkg
 const PLATFORM = agentPlatform();
 
 // The per-user config first (the Windows installer writes it), then next to exe/script.
+const candidates = configCandidates({
+  platform: PLATFORM,
+  env: process.env,
+  home: homedir(),
+  scriptDir: SCRIPT_DIR,
+});
+
 function getConfigPath() {
-  const candidates = configCandidates({
-    platform: PLATFORM,
-    env: process.env,
-    home: homedir(),
-    scriptDir: SCRIPT_DIR,
-  });
   for (const candidate of candidates.slice(0, -1)) {
     try {
       readFileSync(candidate, 'utf8');
@@ -89,7 +91,6 @@ const AGENT_ID       = pick('RAIKO_AGENT_ID', 'agentId', `agent-${hostname().toL
 const AGENT_NAME     = pick('RAIKO_AGENT_NAME', 'agentName', `RAIKO Agent (${hostname()})`);
 const DRY_RUN        = pick('RAIKO_DRY_RUN', 'dryRun', 'false').toLowerCase() === 'true';
 const HEARTBEAT_MS   = Number(pick('RAIKO_HEARTBEAT_MS', 'heartbeatMs', '15000'));
-const RECONNECT_MS   = Number(pick('RAIKO_RECONNECT_MS', 'reconnectMs', '5000'));
 
 // ─── Claim by QR code ────────────────────────────────────────────────────────
 // After the first registration the agent asks the backend for a one-time code
@@ -121,96 +122,28 @@ async function offerClaimCode() {
   }
 }
 
-// ─── Command Handlers ────────────────────────────────────────────────────────
+// ─── Connection ──────────────────────────────────────────────────────────────
 
-// The commands themselves live in agent-platform.mjs: Windows and Linux differ.
-
-// ─── WebSocket Client ────────────────────────────────────────────────────────
-
-let ws = null;
-let heartbeatInterval = null;
-
-function send(type, payload) {
-  if (ws?.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type, payload }));
-  }
-}
-
-function connect() {
-  console.log(`[RAIKO] Connecting to ${BACKEND_WS_URL} ...`);
-
-  const headers = AUTH_TOKEN ? { 'x-raiko-token': AUTH_TOKEN } : {};
-  ws = new WebSocket(BACKEND_WS_URL, { headers });
-
-  ws.on('open', () => {
-    console.log('[RAIKO] Connected. Registering agent...');
-    send('agent.register', {
-      agentId: AGENT_ID,
-      name: AGENT_NAME,
-      platform: PLATFORM,
-      supportedCommands: supportedCommands(PLATFORM),
-    });
-
-    clearInterval(heartbeatInterval);
-    heartbeatInterval = setInterval(() => {
-      send('heartbeat', {
-        clientId: AGENT_ID,
-        status: 'online',
-        sentAt: new Date().toISOString(),
-      });
-    }, HEARTBEAT_MS);
-  });
-
-  ws.on('message', (raw) => {
-    try {
-      const { type, payload } = JSON.parse(raw.toString());
-
-      switch (type) {
-        case 'ack':
-          console.log(`[RAIKO] ${payload.message}`);
-          if (!claimOffered) void offerClaimCode();
-          break;
-
-        case 'error':
-          console.error(`[RAIKO] Server error: ${payload.message}`);
-          break;
-
-        case 'command.dispatch': {
-          const { commandId, action, args } = payload;
-          console.log(`[RAIKO] Command received: ${action} (${commandId})`);
-
-          void runAction(action, args, { platform: PLATFORM, dryRun: DRY_RUN }).then((result) => {
-            console.log(`[RAIKO] Result: ${result.status} - ${result.output}`);
-            send('command.result', {
-              commandId,
-              agentId: AGENT_ID,
-              action,
-              status: result.status,
-              output: result.output,
-              completedAt: new Date().toISOString(),
-            });
-          });
-          break;
-        }
-
-        default:
-          break;
-      }
-    } catch (e) {
-      console.error('[RAIKO] Failed to parse message:', e.message);
-    }
-  });
-
-  ws.on('close', (code, reason) => {
-    console.log(`[RAIKO] Disconnected (${code}). Reconnecting in ${RECONNECT_MS / 1000}s...`);
-    clearInterval(heartbeatInterval);
-    setTimeout(connect, RECONNECT_MS);
-  });
-
-  ws.on('error', (err) => {
-    console.error(`[RAIKO] Connection error: ${explainConnectionError(err, BACKEND_WS_URL)}`);
-  });
-}
+const connection = createAgentConnection({
+  url: BACKEND_WS_URL,
+  headers: () => (AUTH_TOKEN ? { 'x-raiko-token': AUTH_TOKEN } : {}),
+  registration: {
+    agentId: AGENT_ID,
+    name: AGENT_NAME,
+    platform: PLATFORM,
+    supportedCommands: supportedCommands(PLATFORM),
+  },
+  run: (action, args) => runAction(action, args, { platform: PLATFORM, dryRun: DRY_RUN }),
+  journal: openJournal(join(dirname(candidates[0]), 'commands.json'), {
+    bootedAt: Date.now() - uptime() * 1000,
+    warn: (message) => console.warn(`[RAIKO] ${message}`),
+  }),
+  onRegistered: () => {
+    if (!claimOffered) void offerClaimCode();
+  },
+  explainError: (error) => explainConnectionError(error, BACKEND_WS_URL),
+  heartbeatMs: HEARTBEAT_MS,
+});
 
 // ─── Start ───────────────────────────────────────────────────────────────────
 
@@ -246,4 +179,5 @@ if (BACKEND_WS_URL.includes('CHANGE_ME')) {
   process.exit(1);
 }
 
-connect();
+console.log(`[RAIKO] Connecting to ${BACKEND_WS_URL} ...`);
+connection.start();

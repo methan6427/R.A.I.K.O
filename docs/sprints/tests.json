@@ -284,6 +284,64 @@
         "name": "the shipped Supabase CA is the 2021 root, and a bad CA file stops startup"
       }
     ],
+    "SP05-C05": [
+      {
+        "file": "apps/backend/src/server/resume.test.ts",
+        "name": "a command sent while the agent reconnects reaches it when it is back, until it confirms"
+      },
+      {
+        "file": "apps/backend/src/server/resume.test.ts",
+        "name": "an agent that cannot confirm commands is never sent the same one twice"
+      },
+      {
+        "file": "apps/backend/src/server/resume.test.ts",
+        "name": "a PC that has been off for a while is reported at once, and nothing waits for it"
+      },
+      {
+        "file": "apps/backend/src/server/resume.test.ts",
+        "name": "a command that waited too long is dropped, not run late"
+      },
+      {
+        "file": "apps/backend/src/server/resume.test.ts",
+        "name": "a command id cannot be used again to replace an earlier command"
+      },
+      {
+        "file": "apps/backend/src/server/resume.test.ts",
+        "name": "a connection that stops answering is closed, a live one stays"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "waits longer after each failed try, up to a limit"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "starts the wait over once it is registered again"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "sends a result after the server is back, until the server has it"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "runs a repeated command once and repeats only its answer"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "drops a connection the server no longer answers on"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "a restart command that comes again after the reboot does not restart the PC again"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "a command cut short by a crash of the agent is reported as failed"
+      },
+      {
+        "file": "scripts/test/agent-connection.test.mjs",
+        "name": "a damaged file starts a new list, and old commands are forgotten"
+      }
+    ],
     "SP05-C06": [
       {
         "file": "scripts/test/agent-platform.test.mjs",

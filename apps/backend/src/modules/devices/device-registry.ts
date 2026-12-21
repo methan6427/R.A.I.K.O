@@ -11,6 +11,8 @@ export interface ConnectedAgent extends AgentSummary {
   socket: WebSocket;
   /** Account that owns the PC; null when unclaimed. Never sent to clients. */
   ownerId: string | null;
+  /** Confirms commands and skips repeats, so an unconfirmed one can be sent again. */
+  resumesCommands: boolean;
 }
 
 export interface UnregisteredClient {
@@ -53,6 +55,7 @@ export class DeviceRegistry {
     socket: WebSocket;
     supportedCommands?: AgentCommand[];
     ownerId?: string | null;
+    resumesCommands?: boolean;
   }): ConnectedAgent {
     this.dropExistingSocket(agent.id, "agent");
 
@@ -60,6 +63,7 @@ export class DeviceRegistry {
     const connected: ConnectedAgent = {
       ...agent,
       ownerId: agent.ownerId ?? null,
+      resumesCommands: agent.resumesCommands ?? false,
       status: "online",
       connectedAt: now,
       lastSeenAt: now,
@@ -160,7 +164,9 @@ export class DeviceRegistry {
   }
 
   listOwnedAgents(): (AgentSummary & { ownerId: string | null })[] {
-    return Array.from(this.agents.values()).map(({ socket: _socket, ...agent }) => ({ ...agent }));
+    return Array.from(this.agents.values()).map(
+      ({ socket: _socket, resumesCommands: _resumesCommands, ...agent }) => ({ ...agent }),
+    );
   }
 
   listDeviceSockets(): WebSocket[] {

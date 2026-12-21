@@ -64,7 +64,7 @@ test("[SP04-C01] the accounts migrations build the schema on an empty database",
     await copyMigrations(dir);
     const applied = await database.migrate();
 
-    assert.equal(applied.length, 8);
+    assert.equal(applied.length, 9);
     assert.deepEqual(applied.slice(2), [
       "0003_add_auth_to_users.sql",
       "0004_create_auth_keys.sql",
@@ -72,6 +72,7 @@ test("[SP04-C01] the accounts migrations build the schema on an empty database",
       "0006_add_user_id_to_agents.sql",
       "0007_create_agent_claim_codes.sql",
       "0008_create_user_settings.sql",
+      "0009_add_delivered_at_to_commands.sql",
     ]);
     await assertAccountsSchema(database);
   } finally {
@@ -104,6 +105,7 @@ test("[SP04-C01] a 0.3 database upgrades in place and keeps its rows", async () 
       "0006_add_user_id_to_agents.sql",
       "0007_create_agent_claim_codes.sql",
       "0008_create_user_settings.sql",
+      "0009_add_delivered_at_to_commands.sql",
     ]);
     await database.migrate();
     await assertAccountsSchema(database);
@@ -133,7 +135,7 @@ test("[SP04-C01] running the migrations a second time changes nothing", async ()
 
     assert.deepEqual(await database.migrate(), []);
     assert.deepEqual(await snapshot(database), before);
-    assert.equal(before.history.length, 8);
+    assert.equal(before.history.length, 9);
   } finally {
     await database.close();
     await fs.rm(dir, { recursive: true, force: true });

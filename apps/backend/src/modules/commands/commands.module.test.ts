@@ -54,17 +54,48 @@ class InMemoryCommandsRepository implements CommandsRepository {
       status: "pending" | "success" | "failed";
       output?: string;
       completedAt?: string;
+      delivered?: boolean;
     }
   >();
 
-  async storePending(command: PendingCommandRecord): Promise<void> {
-    this.records.set(command.commandId, {
-      ...command,
-      status: "pending",
-    });
+  async storePending(command: PendingCommandRecord): Promise<boolean> {
+    if (this.records.has(command.commandId)) {
+      return false;
+    }
+    this.records.set(command.commandId, { ...command, status: "pending" });
+    return true;
   }
 
-  async recordFailure(result: {
+  async markDelivered(commandId: string): Promise<boolean> {
+    const record = this.records.get(commandId);
+    if (!record || record.delivered) {
+      return false;
+    }
+    record.delivered = true;
+    return true;
+  }
+
+  async listUndelivered(agentId: string, since: string): Promise<PendingCommandRecord[]> {
+    return [...this.records.values()].filter(
+      (record) =>
+        record.targetAgentId === agentId &&
+        record.status === "pending" &&
+        !record.delivered &&
+        record.createdAt > since,
+    );
+  }
+
+  async expireUndelivered(before: string, output: string, completedAt: string): Promise<number> {
+    const stale = [...this.records.values()].filter(
+      (record) => record.status === "pending" && !record.delivered && record.createdAt <= before,
+    );
+    for (const record of stale) {
+      Object.assign(record, { status: "failed", output, completedAt });
+    }
+    return stale.length;
+  }
+
+  async recordOutcome(result: {
     commandId: string;
     agentId: string;
     action: AgentCommand;

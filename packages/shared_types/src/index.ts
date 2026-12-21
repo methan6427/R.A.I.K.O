@@ -5,6 +5,8 @@ export enum ClientEventType {
   DeviceRegister = "device.register",
   AgentRegister = "agent.register",
   CommandSend = "command.send",
+  /** The agent has the command on disk and will run it. */
+  CommandReceived = "command.received",
   CommandResult = "command.result",
   Heartbeat = "heartbeat",
 }
@@ -17,6 +19,8 @@ export enum ServerEventType {
   CommandSnapshot = "command.snapshot",
   CommandDispatch = "command.dispatch",
   CommandResult = "command.result",
+  /** To the agent: its result is saved, so it can stop resending it. */
+  CommandResultSaved = "command.result.saved",
 }
 
 export enum AgentCommand {
@@ -47,6 +51,11 @@ export interface AgentRegisterPayload {
   platform: string;
   supportedCommands?: AgentCommand[];
   macAddress?: string;
+  /**
+   * The agent confirms each command and never runs the same one twice, so an
+   * unconfirmed command may be sent to it again after a reconnect.
+   */
+  resumesCommands?: boolean;
 }
 
 export interface CommandSendPayload {
@@ -59,6 +68,15 @@ export interface CommandSendPayload {
 
 export interface CommandDispatchPayload extends CommandSendPayload {
   createdAt: string;
+}
+
+export interface CommandReceivedPayload {
+  commandId: string;
+  agentId: string;
+}
+
+export interface CommandResultSavedPayload {
+  commandId: string;
 }
 
 export interface CommandResultPayload {

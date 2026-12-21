@@ -9,6 +9,18 @@ import { Logger } from "../../core/logger.js";
 import { DeviceRegistry } from "../devices/device-registry.js";
 import type { DevicesRepository } from "../devices/devices.repository.js";
 
+export interface DispatchResult {
+  ok: boolean;
+  message: string;
+  /** Nothing was sent because the agent has no open connection. */
+  offline?: boolean;
+  /** The server did it itself, so no agent will report a result. */
+  completed?: boolean;
+}
+
+/** How long after its last sign of life an agent counts as reconnecting, not offline. */
+export const RECONNECT_GRACE_MS = 2 * 60_000;
+
 export class CommandDispatcher {
   constructor(
     private readonly registry: DeviceRegistry,
@@ -16,7 +28,29 @@ export class CommandDispatcher {
     private readonly devicesRepository?: DevicesRepository,
   ) {}
 
-  async dispatch(payload: CommandDispatchPayload): Promise<{ ok: boolean; message: string }> {
+  /** The agent's name if it dropped off so recently that it is probably coming back. */
+  async reconnectingAgentName(agentId: string): Promise<string | undefined> {
+    const agent = await this.devicesRepository?.findAgent(agentId);
+    if (!agent || Date.now() - agent.lastSeenAt.getTime() > RECONNECT_GRACE_MS) {
+      return undefined;
+    }
+    return agent.name;
+  }
+
+  /** Whether a command sent now would go out on an open connection. */
+  isReachable(agentId: string): boolean {
+    const socket =
+      this.registry.getAgent(agentId)?.socket ??
+      (agentId.endsWith("-agent") ? this.registry.getDevice(agentId.slice(0, -"-agent".length))?.socket : undefined);
+    return socket !== undefined && socket.readyState === socket.OPEN;
+  }
+
+  /** Whether an unconfirmed command may be sent to this agent again. */
+  resumesCommands(agentId: string): boolean {
+    return this.registry.getAgent(agentId)?.resumesCommands ?? false;
+  }
+
+  async dispatch(payload: CommandDispatchPayload): Promise<DispatchResult> {
     const agent = this.registry.getAgent(payload.targetAgentId);
 
     // Handle wake_up command for offline agents
@@ -33,13 +67,17 @@ export class CommandDispatcher {
           return this.dispatchToSocket(device.socket, payload);
         }
       }
-      return { ok: false, message: `Agent ${payload.targetAgentId} is not connected.` };
+      return this.notConnected(payload.targetAgentId);
     }
 
     return this.dispatchToSocket(agent.socket, payload);
   }
 
-  private dispatchToSocket(socket: WebSocket, payload: CommandDispatchPayload): { ok: boolean; message: string } {
+  private dispatchToSocket(socket: WebSocket, payload: CommandDispatchPayload): DispatchResult {
+    if (socket.readyState !== socket.OPEN) {
+      return this.notConnected(payload.targetAgentId);
+    }
+
     const event: RaikoEnvelope<CommandDispatchPayload> = {
       type: ServerEventType.CommandDispatch,
       payload,
@@ -70,7 +108,11 @@ export class CommandDispatcher {
     return { ok: true, message: "Command dispatched." };
   }
 
-  private async handleOfflineWakeUp(payload: CommandDispatchPayload): Promise<{ ok: boolean; message: string }> {
+  private notConnected(agentId: string): DispatchResult {
+    return { ok: false, offline: true, message: `Agent ${agentId} is not connected.` };
+  }
+
+  private async handleOfflineWakeUp(payload: CommandDispatchPayload): Promise<DispatchResult> {
     if (!this.devicesRepository) {
       return {
         ok: false,
@@ -79,11 +121,7 @@ export class CommandDispatcher {
     }
 
     try {
-      const agents = await this.devicesRepository.listOnlineAgents();
-      const agentRecord = agents.find((a) => a.id === payload.targetAgentId);
-
-      // Try to find in all agents, not just online
-      const targetAgent = agentRecord || (await this.getOfflineAgent(payload.targetAgentId));
+      const targetAgent = await this.devicesRepository.findAgent(payload.targetAgentId);
 
       if (!targetAgent?.macAddress) {
         return {
@@ -100,7 +138,7 @@ export class CommandDispatcher {
         macAddress: targetAgent.macAddress,
       });
 
-      return { ok: true, message: "Wake-on-LAN packet sent." };
+      return { ok: true, completed: true, message: "Wake-on-LAN packet sent." };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
       this.logger.error("Failed to send Wake-on-LAN packet", {
@@ -114,12 +152,6 @@ export class CommandDispatcher {
         message: `Failed to send Wake-on-LAN packet: ${message}`,
       };
     }
-  }
-
-  private async getOfflineAgent(agentId: string) {
-    if (!this.devicesRepository) return null;
-    // This would require querying offline agents too, but for now we'll rely on the registry
-    return null;
   }
 
   private async sendWakeOnLanPacket(macAddress: string): Promise<void> {

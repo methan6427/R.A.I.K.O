@@ -47,6 +47,7 @@ export async function createApp(
   const mailer = dependencies.mailer ?? createGmailMailer(logger.child("mailer"));
   await registerRoutes(app, modules, database, mailer);
 
+  app.addHook("onClose", async () => modules.commands.stop());
   if (!dependencies.database) {
     app.addHook("onClose", async () => {
       await database.close();

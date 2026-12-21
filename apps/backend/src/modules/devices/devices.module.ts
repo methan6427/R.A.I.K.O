@@ -109,6 +109,7 @@ export class DevicesModule {
       platform: payload.platform,
       socket,
       ownerId: stored.ownerId,
+      resumesCommands: payload.resumesCommands === true,
       ...(payload.supportedCommands ? { supportedCommands: payload.supportedCommands } : {}),
     });
 

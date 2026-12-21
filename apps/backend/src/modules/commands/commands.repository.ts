@@ -26,8 +26,16 @@ export interface CommandResultRecord {
 }
 
 export interface CommandsRepository {
-  storePending(command: PendingCommandRecord): Promise<void>;
-  recordFailure(result: CommandResultRecord): Promise<void>;
+  /** False when the id was already used: a command is never replaced by another. */
+  storePending(command: PendingCommandRecord): Promise<boolean>;
+  /** Marks a command as received by its agent. True only the first time. */
+  markDelivered(commandId: string, agentId: string, at: string): Promise<boolean>;
+  /** Commands for this agent, sent after `since`, that it has not confirmed. Oldest first. */
+  listUndelivered(agentId: string, since: string): Promise<PendingCommandRecord[]>;
+  /** Fails every command sent at or before `before` that never reached its agent. */
+  expireUndelivered(before: string, output: string, completedAt: string): Promise<number>;
+  /** The outcome of a command the server settled itself. */
+  recordOutcome(result: CommandResultRecord): Promise<void>;
   recordResult(result: CommandResultPayload): Promise<boolean>;
   /** With ownerId, only commands sent to that account's agents. */
   listRecent(limit: number, ownerId?: string): Promise<CommandLogEntry[]>;
@@ -45,45 +53,105 @@ interface CommandLogRow extends QueryResultRow {
   completed_at: string | Date | null;
 }
 
+/** The Postgres error for an id that is already in the table. */
+const UNIQUE_VIOLATION = "23505";
+
 export class PostgresCommandsRepository implements CommandsRepository {
   constructor(private readonly database: TransactionalDatabaseClient) {}
 
-  async storePending(command: PendingCommandRecord): Promise<void> {
-    await this.database.query(
-      `
-        INSERT INTO commands (
-          command_id,
-          source_device_id,
-          target_agent_id,
-          action,
-          status,
-          args_json,
-          created_at,
-          updated_at
-        )
-        VALUES ($1, $2, $3, $4, 'pending', $5, $6, $6)
-        ON CONFLICT (command_id)
-        DO UPDATE SET
-          source_device_id = EXCLUDED.source_device_id,
-          target_agent_id = EXCLUDED.target_agent_id,
-          action = EXCLUDED.action,
-          status = EXCLUDED.status,
-          args_json = EXCLUDED.args_json,
-          created_at = EXCLUDED.created_at,
-          updated_at = EXCLUDED.updated_at
-      `,
-      [
-        command.commandId,
-        command.sourceDeviceId,
-        command.targetAgentId,
-        command.action,
-        command.args ?? null,
-        command.createdAt,
-      ],
-    );
+  async storePending(command: PendingCommandRecord): Promise<boolean> {
+    try {
+      await this.database.query(
+        `
+          INSERT INTO commands (
+            command_id,
+            source_device_id,
+            target_agent_id,
+            action,
+            status,
+            args_json,
+            created_at,
+            updated_at
+          )
+          VALUES ($1, $2, $3, $4, 'pending', $5, $6, $6)
+        `,
+        [
+          command.commandId,
+          command.sourceDeviceId,
+          command.targetAgentId,
+          command.action,
+          command.args ?? null,
+          command.createdAt,
+        ],
+      );
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
+        return false;
+      }
+      throw error;
+    }
   }
 
-  async recordFailure(result: CommandResultRecord): Promise<void> {
+  async markDelivered(commandId: string, agentId: string, at: string): Promise<boolean> {
+    const result = await this.database.query(
+      `
+        UPDATE commands
+        SET delivered_at = $3, updated_at = $3
+        WHERE command_id = $1 AND target_agent_id = $2 AND delivered_at IS NULL AND status = 'pending'
+        RETURNING command_id
+      `,
+      [commandId, agentId, at],
+    );
+    return result.rows.length > 0;
+  }
+
+  async listUndelivered(agentId: string, since: string): Promise<PendingCommandRecord[]> {
+    const result = await this.database.query<CommandLogRow>(
+      `
+        SELECT command_id, source_device_id, target_agent_id, action, args_json, created_at
+        FROM commands
+        WHERE target_agent_id = $1 AND status = 'pending' AND delivered_at IS NULL AND created_at > $2
+        ORDER BY created_at ASC
+      `,
+      [agentId, since],
+    );
+    return result.rows.map((row) => ({
+      commandId: row.command_id,
+      sourceDeviceId: row.source_device_id,
+      targetAgentId: row.target_agent_id,
+      action: row.action,
+      createdAt: toIsoString(row.created_at),
+      ...(row.args_json ? { args: row.args_json } : {}),
+    }));
+  }
+
+  async expireUndelivered(before: string, output: string, completedAt: string): Promise<number> {
+    return this.database.transaction(async (client) => {
+      const expired = await client.query<{ command_id: string; target_agent_id: string; action: AgentCommand }>(
+        `
+          UPDATE commands
+          SET status = 'failed', updated_at = $2
+          WHERE status = 'pending' AND delivered_at IS NULL AND created_at <= $1
+          RETURNING command_id, target_agent_id, action
+        `,
+        [before, completedAt],
+      );
+      for (const row of expired.rows) {
+        await upsertCommandResult(client, {
+          commandId: row.command_id,
+          agentId: row.target_agent_id,
+          action: row.action,
+          status: "failed",
+          output,
+          completedAt,
+        });
+      }
+      return expired.rows.length;
+    });
+  }
+
+  async recordOutcome(result: CommandResultRecord): Promise<void> {
     await this.applyCommandResult(result);
   }
 

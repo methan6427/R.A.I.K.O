@@ -32,12 +32,22 @@ export interface UpsertAgentConnectionInput {
 /** An agent with its owner, for the server's own checks. The owner is never sent to clients. */
 export type OwnedAgentSummary = AgentSummary & { ownerId: string | null };
 
+/** What is known about an agent that may not be connected right now. */
+export interface StoredAgent {
+  id: string;
+  name: string;
+  macAddress: string | null;
+  lastSeenAt: Date;
+}
+
 export interface DevicesRepository {
   upsertDeviceConnection(input: UpsertDeviceConnectionInput): Promise<DeviceSummary>;
   upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<OwnedAgentSummary>;
   /** undefined when there is no such agent, null when it has no owner. */
   getAgentOwner(agentId: string): Promise<string | null | undefined>;
   setAgentOwner(agentId: string, userId: string): Promise<void>;
+  /** An agent whether it is online or not; undefined when it never registered. */
+  findAgent(agentId: string): Promise<StoredAgent | undefined>;
   reconcileStartupState(disconnectedAt: string): Promise<{
     devicesMarkedOffline: number;
     agentsMarkedOffline: number;
@@ -204,6 +214,30 @@ export class PostgresDevicesRepository implements DevicesRepository {
 
   async setAgentOwner(agentId: string, userId: string): Promise<void> {
     await this.database.query(`UPDATE agents SET user_id = $2, updated_at = NOW() WHERE id = $1`, [agentId, userId]);
+  }
+
+  async findAgent(agentId: string): Promise<StoredAgent | undefined> {
+    const result = await this.database.query<{
+      id: string;
+      name: string;
+      mac_address: string | null;
+      last_seen_at: string | Date;
+      disconnected_at: string | Date | null;
+    }>(`SELECT id, name, mac_address, last_seen_at, disconnected_at FROM agents WHERE id = $1`, [agentId]);
+    const row = result.rows[0];
+    if (!row) {
+      return undefined;
+    }
+    // After a server restart disconnected_at is the later of the two: it is when
+    // the server found out, and the agent has only had since then to come back.
+    const lastSeen = new Date(row.last_seen_at).getTime();
+    const disconnected = row.disconnected_at ? new Date(row.disconnected_at).getTime() : 0;
+    return {
+      id: row.id,
+      name: row.name,
+      macAddress: row.mac_address,
+      lastSeenAt: new Date(Math.max(lastSeen, disconnected)),
+    };
   }
 
   async markHeartbeat(clientId: string, status: ConnectionStatus, sentAt: string): Promise<void> {

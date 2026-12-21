@@ -9,7 +9,9 @@ import {
   type AckPayload,
   type ActivitySnapshotPayload,
   type AgentRegisterPayload,
+  type CommandReceivedPayload,
   type CommandResultPayload,
+  type CommandResultSavedPayload,
   type CommandSendPayload,
   type CommandSnapshotPayload,
   type DeviceRegisterPayload,
@@ -28,17 +30,23 @@ const socketPrincipals = new WeakMap<WebSocket, Principal>();
 
 type UpgradeRequest = IncomingMessage & { raikoPrincipal?: Principal };
 
+/** Two missed answers in a row and a connection counts as dead. */
+const PING_MS = 15_000;
+
 export function attachWebSocketGateway(
   server: Server,
   modules: ModuleContainer,
   logger: Logger,
   database?: DatabaseClient,
+  pingMs = PING_MS,
 ): void {
-  modules.devices.onChange(() => {
+  const refreshApps = () => {
     broadcastSnapshots(modules).catch((error: unknown) => {
-      logger.error("Failed to send snapshots after an ownership change", serializeError(error));
+      logger.error("Failed to send snapshots after a change", serializeError(error));
     });
-  });
+  };
+  modules.devices.onChange(refreshApps);
+  modules.commands.onChange(refreshApps);
 
   const wss = new WebSocketServer({
     server,
@@ -68,7 +76,24 @@ export function attachWebSocketGateway(
     },
   });
 
+  // A PC that loses power or its network never closes its connection. Without this
+  // it would look online for minutes and commands would go nowhere.
+  const silent = new WeakSet<WebSocket>();
+  const pinger = setInterval(() => {
+    for (const socket of wss.clients) {
+      if (silent.has(socket)) {
+        socket.terminate();
+        continue;
+      }
+      silent.add(socket);
+      socket.ping();
+    }
+  }, pingMs);
+  pinger.unref();
+  server.on("close", () => clearInterval(pinger));
+
   wss.on("connection", (socket, request) => {
+    socket.on("pong", () => silent.delete(socket));
     const principal = (request as UpgradeRequest).raikoPrincipal;
     if (!principal) {
       socket.close(1008, "Unauthorized");
@@ -124,6 +149,7 @@ async function handleMessage(
       }
       await modules.activity.track("agent.register", payload.agentId, payload.name);
       sendAck(socket, `Agent ${payload.name} registered.`);
+      await modules.commands.resume(payload.agentId);
       await broadcastSnapshots(modules);
       return;
     }
@@ -149,9 +175,21 @@ async function handleMessage(
       await broadcastSnapshots(modules);
       return;
     }
+    case ClientEventType.CommandReceived: {
+      const payload = envelope.payload as CommandReceivedPayload;
+      if (payload.agentId === modules.registry.clientIdOf(socket)) {
+        await modules.commands.markReceived(payload.commandId, payload.agentId);
+      }
+      return;
+    }
     case ClientEventType.CommandResult: {
       const payload = envelope.payload as CommandResultPayload;
       const recorded = await modules.commands.recordResult(payload);
+      // Said for an unknown command too: resending that one would never help.
+      if (modules.registry.getAgent(payload.agentId)?.resumesCommands) {
+        const saved: CommandResultSavedPayload = { commandId: payload.commandId };
+        send(socket, ServerEventType.CommandResultSaved, saved);
+      }
       if (!recorded) {
         logger.warn("Rejected unknown command result", {
           commandId: payload.commandId,

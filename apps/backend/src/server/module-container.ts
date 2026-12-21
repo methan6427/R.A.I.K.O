@@ -97,6 +97,7 @@ export class ModuleContainer {
     await devices.reconcileStartupState();
     await users.ensureBootstrapUser();
     await settings.syncRuntimeSettings(config);
+    await commands.start();
 
     return new ModuleContainer({
       auth,
