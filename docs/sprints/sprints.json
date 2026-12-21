@@ -1,0 +1,533 @@
+{
+  "schemaVersion": 1,
+  "project": "RAIKO",
+  "repos": {
+    "raiko": "https://github.com/methan6427/R.A.I.K.O"
+  },
+  "sprints": [
+    {
+      "id": "SP01",
+      "version": "0.1.0",
+      "title": "Foundation",
+      "goal": "A phone and a desktop app that see Windows PCs through one backend and send them commands.",
+      "status": "done",
+      "commits": [
+        {
+          "id": "SP01-C01",
+          "repo": "raiko",
+          "area": "shared",
+          "status": "done",
+          "sha": "428c43e",
+          "title": "Shared Flutter UI system and theme for the phone and desktop apps",
+          "tests": "raiko_ui_test.dart and shared_theme_test.dart: the scaffold, the voice orb and the theme colours."
+        },
+        {
+          "id": "SP01-C02",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "7a78853",
+          "title": "Backend modules (devices, commands, activity) and the mobile app scaffold",
+          "tests": "device-registry.test.ts and commands.module.test.ts: agents register, commands are validated and routed."
+        },
+        {
+          "id": "SP01-C03",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "7c89838",
+          "title": "Postgres-backed backend, agent registration and the dry-run command flow",
+          "tests": "persistence.integration.test.ts: a dispatched command and its result survive the app being recreated."
+        },
+        {
+          "id": "SP01-C04",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "e86a9e2",
+          "title": "Full MVP across backend, agent, mobile and desktop, with production hardening",
+          "tests": "command-handlers.test.ts: open_app arguments are validated and dry-run executes nothing."
+        },
+        {
+          "id": "SP01-C05",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "bb9bf3d",
+          "title": "Stable WebSocket with several clients at once, and a modern mobile UI",
+          "tests": "Manual: a phone and the desktop app connected together both see live agent status."
+        },
+        {
+          "id": "SP01-C06",
+          "repo": "raiko",
+          "area": "ops",
+          "status": "done",
+          "sha": "a3cfa4f",
+          "title": "Backend container for Coolify, with deploy docs",
+          "tests": "Manual: docker compose up boots the backend and its health check passes."
+        },
+        {
+          "id": "SP01-C07",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "done",
+          "sha": "bdb7582",
+          "title": "Windows agent installer (Inno Setup) with a setup wizard",
+          "tests": "Manual: the installer writes config.json to AppData and the agent connects after setup."
+        },
+        {
+          "id": "SP01-C08",
+          "repo": "raiko",
+          "area": "desktop",
+          "status": "done",
+          "sha": "9232ddc",
+          "title": "Windows installer for the desktop app",
+          "tests": "Manual: install, start from the Start menu, uninstall cleanly."
+        }
+      ]
+    },
+    {
+      "id": "SP02",
+      "version": "0.2.1",
+      "title": "Voice and remote power",
+      "goal": "Talk to RAIKO: speech in, a parsed command to the right PC, a spoken answer back. Wake a sleeping PC.",
+      "status": "done",
+      "commits": [
+        {
+          "id": "SP02-C01",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "done",
+          "sha": "02ab13f",
+          "title": "Voice assistant shell: engine, relay modal, response display and orb",
+          "tests": "Manual: the orb listens, shows the transcript and the response."
+        },
+        {
+          "id": "SP02-C02",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "6be1c32",
+          "title": "Backend text-to-speech endpoint (Piper)",
+          "tests": "Manual: POST /api/tts returns playable audio."
+        },
+        {
+          "id": "SP02-C03",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "1d65865",
+          "title": "Rule-based intent parsing on the backend; the Gemini key is removed from the app",
+          "tests": "Manual: common phrases map to the right command and target PC."
+        },
+        {
+          "id": "SP02-C04",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "done",
+          "sha": "52eae58",
+          "title": "Live connection status and error recovery in the app",
+          "tests": "Manual: stopping the backend shows offline, restarting reconnects."
+        },
+        {
+          "id": "SP02-C05",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "done",
+          "sha": "9d68301",
+          "title": "UI redesign, on-device speech-to-text and the Docker deploy",
+          "tests": "Manual: speech is transcribed on the phone without a cloud key."
+        },
+        {
+          "id": "SP02-C06",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "done",
+          "sha": "c07f343",
+          "title": "Voice works without any API key: built-in STT, backend parsing, Piper TTS",
+          "tests": "Manual: a fresh install answers a spoken command with no keys configured."
+        },
+        {
+          "id": "SP02-C07",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "6cbbfb4",
+          "title": "Wake-on-LAN for offline Windows agents",
+          "tests": "Manual: a sleeping PC with a known MAC address wakes from the app."
+        },
+        {
+          "id": "SP02-C08",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "00259c6",
+          "title": "Harder auth: timing-safe token compare, WebSocket refused before upgrade, rate limit",
+          "tests": "Manual: a wrong token is refused on HTTP and on the WebSocket handshake."
+        },
+        {
+          "id": "SP02-C09",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "done",
+          "sha": "b9762bd",
+          "title": "Companion agents: commands routed through the parent device's socket",
+          "tests": "Manual: a command to a companion agent runs on its parent PC."
+        },
+        {
+          "id": "SP02-C10",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "done",
+          "sha": "0d1aa18",
+          "title": "Intent and TTS calls upgrade to HTTPS behind the proxy (fixes HTTP 301)",
+          "tests": "Manual: voice works against the hosted backend behind HTTPS."
+        },
+        {
+          "id": "SP02-C11",
+          "repo": "raiko",
+          "area": "ops",
+          "status": "done",
+          "sha": "958a460",
+          "title": "Piper TTS fixed in the container: beta 0.2.1",
+          "tests": "Manual: the container answers /api/tts with audio."
+        }
+      ]
+    },
+    {
+      "id": "SP03",
+      "version": "0.3.0",
+      "title": "Pipeline and sprint tracking",
+      "goal": "Every push to adam is checked and promoted to test and review; main publishes a release; a portal shows the plan against real commits and tests.",
+      "status": "in-progress",
+      "commits": [
+        {
+          "id": "SP03-C01",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "done",
+          "title": "Fix the voice teardown crash and the analyzer warning that fail the checks",
+          "tests": "intent_parser_test.dart: dispose before and after initialize is safe, parse before initialize fails clearly; the dashboard widget test passes again."
+        },
+        {
+          "id": "SP03-C02",
+          "repo": "raiko",
+          "area": "tooling",
+          "status": "done",
+          "title": "Sprint plan, SPRINTS.md and a registry that ties commits and tests to it",
+          "tests": "sprints.test.mjs: IDs and versions (sprint N is 0.N.x), statuses agree, tags and commit subjects must be in the plan, done work needs a tagged test, rendering is stable."
+        },
+        {
+          "id": "SP03-C03",
+          "repo": "raiko",
+          "area": "tooling",
+          "status": "planned",
+          "title": "Repo rules in AGENTS.md, with git hooks that refuse attribution and pushes to main, test and review",
+          "tests": "hooks.test.mjs: commit-msg refuses Co-authored-by and AI mentions and accepts a plain message; pre-push refuses main, test and review and lets adam through."
+        },
+        {
+          "id": "SP03-C04",
+          "repo": "raiko",
+          "area": "ci",
+          "status": "planned",
+          "title": "CI: check (Node build and tests, sprint registry, Flutter analyze and tests) and build (debug APK, agent exe)",
+          "tests": "workflows.test.mjs: jobs are named check and build, no paths-ignore, tool versions pinned, every Dart package is checked."
+        },
+        {
+          "id": "SP03-C05",
+          "repo": "raiko",
+          "area": "ci",
+          "status": "planned",
+          "title": "Pipeline: a push to adam is merged into test, checked, then test and review move together",
+          "tests": "merge.test.mjs on throwaway repos: up-to-date, fast-forward, a merge commit with a pinned author and the same SHA twice, a conflict that lists its files."
+        },
+        {
+          "id": "SP03-C06",
+          "repo": "raiko",
+          "area": "ci",
+          "status": "planned",
+          "title": "CD: main publishes a GitHub release with the APK and the agent, signed with one fixed key",
+          "tests": "release.test.mjs: the version is read from package.json and must match the app, the notes file must exist, a released version is refused."
+        },
+        {
+          "id": "SP03-C07",
+          "repo": "raiko",
+          "area": "portal",
+          "status": "planned",
+          "title": "Sprints portal: the plan matched to real commits, their pipeline state, tests and releases",
+          "tests": "match.test.ts: commits matched by ID across branches, legacy SHAs, plan and git disagreeing, releases by major.minor, tests from tests.json."
+        },
+        {
+          "id": "SP03-C08",
+          "repo": "raiko",
+          "area": "release",
+          "status": "planned",
+          "title": "One version in every package and app, then release 0.3.0",
+          "tests": "versions.test.mjs: every package.json and pubspec.yaml has the same version, the build number is major*10000+minor*100+patch, docs/releases/v0.3.0.md exists."
+        }
+      ]
+    },
+    {
+      "id": "SP04",
+      "version": "0.4.0",
+      "title": "Accounts",
+      "goal": "Each person signs up, verifies their email and sees only their own PCs. The code exists from the auth work (docs/CRITICAL_FIXES.md); each commit reviews, tests and lands one part of it.",
+      "status": "planned",
+      "commits": [
+        {
+          "id": "SP04-C01",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Migrations 0003 to 0006: user credentials, API keys, email verification tokens, agent owners",
+          "tests": "Migrations run on an empty database and on a 0.3 database; running them twice changes nothing."
+        },
+        {
+          "id": "SP04-C02",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Password hashing, JWT and API-key helpers, and the auth middleware",
+          "tests": "Hashes verify and differ per user; expired, tampered and missing tokens are refused; an API key only reaches its own agent."
+        },
+        {
+          "id": "SP04-C03",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Sign up, log in and verify email (Gmail SMTP from env, never in code)",
+          "tests": "Sign up, verify and log in end to end with a fake mailer; a used or expired link is refused; login is rate limited."
+        },
+        {
+          "id": "SP04-C04",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Devices and agent registration belong to their owner",
+          "tests": "A user lists and commands only their own agents; another user's agent ID returns 404; heartbeats keep the owner."
+        },
+        {
+          "id": "SP04-C05",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "Sign in and sign up screens, token in secure storage, signed-out start",
+          "tests": "Widget tests: the form validates, errors show, a stored token skips sign-in, signing out clears it."
+        },
+        {
+          "id": "SP04-C06",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "planned",
+          "title": "Claim a PC by QR code: the agent shows a code, the phone scans it",
+          "tests": "A claim code works once and expires; the scanned PC appears in the user's list."
+        },
+        {
+          "id": "SP04-C07",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Per-user activity log and settings, rate limits and clear error messages",
+          "tests": "Activity is filtered by user; limits answer 429 with a retry time; the app shows each error in plain words."
+        },
+        {
+          "id": "SP04-C08",
+          "repo": "raiko",
+          "area": "tooling",
+          "status": "planned",
+          "title": "Format all Dart code and make the format check block CI",
+          "tests": "dart format --set-exit-if-changed passes on every Dart package; workflows.test.mjs checks the step is no longer a warning."
+        }
+      ]
+    },
+    {
+      "id": "SP05",
+      "version": "0.5.0",
+      "title": "Always online",
+      "goal": "The backend runs on Supabase Postgres and a free host that keeps WebSockets open, so RAIKO works away from home.",
+      "status": "planned",
+      "commits": [
+        {
+          "id": "SP05-C01",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Supabase Postgres: SSL required, pooler URL, migrations on first boot",
+          "tests": "The backend boots against a TLS Postgres, runs migrations once, and refuses to start without TLS when required."
+        },
+        {
+          "id": "SP05-C02",
+          "repo": "raiko",
+          "area": "ops",
+          "status": "planned",
+          "title": "A free, always-on host that keeps WebSockets open (no Fly.io), with the choice written down",
+          "tests": "Health check green; an agent stays connected for 24 hours; a restart reconnects every agent within a minute."
+        },
+        {
+          "id": "SP05-C03",
+          "repo": "raiko",
+          "area": "ci",
+          "status": "planned",
+          "title": "The backend deploys from main once CD has passed",
+          "tests": "release.test.mjs: deploy runs only after the release job; a failed deploy leaves the old version serving."
+        },
+        {
+          "id": "SP05-C04",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "Apps and agent point at the hosted backend, with a server setting and a connection test",
+          "tests": "Widget test: a wrong URL shows why it failed; a right one shows connected."
+        },
+        {
+          "id": "SP05-C05",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "planned",
+          "title": "The agent rides out host restarts: backoff, resume, no lost commands",
+          "tests": "A command sent while the agent reconnects runs once after it is back; backoff grows and resets."
+        }
+      ]
+    },
+    {
+      "id": "SP06",
+      "version": "0.6.0",
+      "title": "Updates",
+      "goal": "The phone app, the Windows agent and the desktop app update themselves from GitHub releases. Same design as GeoReminder's updater: docs/UPDATER.md.",
+      "status": "planned",
+      "commits": [
+        {
+          "id": "SP06-C01",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "Read the latest release from GitHub and tell whether it is newer",
+          "tests": "Versions compare by number; the raiko-v<version>.apk asset is picked; drafts, missing APKs, bad answers and offline are reported apart."
+        },
+        {
+          "id": "SP06-C02",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "Download in the background and install over the old app (DownloadManager, PackageInstaller)",
+          "tests": "Updater state machine with fakes: permission, download, resume after the app is closed, install outcomes installed, cancelled, conflict, storage, failed; old downloads are cleaned up."
+        },
+        {
+          "id": "SP06-C03",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "Updates screen in Settings and a note on opening when a new version is out",
+          "tests": "Widget tests: silent on first run, when up to date and offline; the note opens the Updates screen; the check can be turned off."
+        },
+        {
+          "id": "SP06-C04",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "planned",
+          "title": "The Windows agent updates itself and keeps the old exe to roll back",
+          "tests": "A newer release is downloaded, its size and SHA-256 checked, swapped on restart; a failed start rolls back."
+        },
+        {
+          "id": "SP06-C05",
+          "repo": "raiko",
+          "area": "desktop",
+          "status": "planned",
+          "title": "CD builds the desktop installer; the desktop app offers new versions",
+          "tests": "release.test.mjs: the release has the APK, the agent and the desktop installer; widget test for the update banner."
+        }
+      ]
+    },
+    {
+      "id": "SP07",
+      "version": "0.7.0",
+      "title": "RAIKO's own brain",
+      "goal": "A spoken or typed request goes brain, then action, then a spoken answer, on a local Ollama model behind one provider interface. Always RAIKO, never Jarvis.",
+      "status": "planned",
+      "commits": [
+        {
+          "id": "SP07-C01",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "One brain interface; today's rule-based parser becomes its first provider",
+          "tests": "The rule provider answers exactly as the old parser did for the known phrases."
+        },
+        {
+          "id": "SP07-C02",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "Local Ollama provider (qwen3:14b) with a timeout and a fall back to the rules",
+          "tests": "With a fake Ollama: a good answer is used, a slow or broken one falls back, a stopped Ollama is reported."
+        },
+        {
+          "id": "SP07-C03",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "The brain picks from the existing commands only, and asks before power actions",
+          "tests": "Unknown commands are refused; shutdown and restart need a yes; the chosen PC must belong to the user."
+        },
+        {
+          "id": "SP07-C04",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "End to end in the voice shell, with a short memory of the conversation",
+          "tests": "A typed and a spoken request each run an action and speak the answer; a follow-up uses the previous turn."
+        },
+        {
+          "id": "SP07-C05",
+          "repo": "raiko",
+          "area": "tooling",
+          "status": "planned",
+          "title": "RAIKO's own persona and prompts; a check that no Jarvis name ships",
+          "tests": "A registry rule fails when the shipped code or UI names Jarvis."
+        }
+      ]
+    },
+    {
+      "id": "SP08",
+      "version": "0.8.0",
+      "title": "Remote desktop",
+      "goal": "See and control a PC from the phone through AnyDesk unattended access, with no one at the PC to accept.",
+      "status": "planned",
+      "commits": [
+        {
+          "id": "SP08-C01",
+          "repo": "raiko",
+          "area": "agent",
+          "status": "planned",
+          "title": "The agent reads its AnyDesk ID and reports it when it registers",
+          "tests": "The ID is parsed from AnyDesk --get-id; no AnyDesk installed is reported, not an error."
+        },
+        {
+          "id": "SP08-C02",
+          "repo": "raiko",
+          "area": "backend",
+          "status": "planned",
+          "title": "The backend keeps each agent's AnyDesk ID",
+          "tests": "Registration stores the ID; it is visible only to the PC's owner."
+        },
+        {
+          "id": "SP08-C03",
+          "repo": "raiko",
+          "area": "mobile",
+          "status": "planned",
+          "title": "Remote control button: starts AnyDesk on the PC, then opens it on the phone",
+          "tests": "Widget test: the button shows only with an ID; it opens anydesk:<id>; no AnyDesk app on the phone shows how to get it."
+        },
+        {
+          "id": "SP08-C04",
+          "repo": "raiko",
+          "area": "docs",
+          "status": "planned",
+          "title": "Guide: set up unattended access on each PC",
+          "noTest": "Documentation only.",
+          "tests": "None: a written guide, checked by following it on a second PC."
+        }
+      ]
+    }
+  ]
+}

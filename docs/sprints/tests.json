@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "plan": "docs/sprints/sprints.json",
+  "tests": {
+    "SP03-C01": [
+      {
+        "file": "apps/mobile/test/voice/intent_parser_test.dart",
+        "name": "the intent parser can be torn down at any time"
+      }
+    ],
+    "SP03-C02": [
+      {
+        "file": "scripts/test/sprints.test.mjs",
+        "name": "the sprint plan is checked"
+      },
+      {
+        "file": "scripts/test/sprints.test.mjs",
+        "name": "tests are tied to the plan by their tag"
+      }
+    ]
+  }
+}
