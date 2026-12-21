@@ -77,6 +77,10 @@ jobs:
       - name: Sprint plan
         run: npm run sprints:check
 
+      # Every package.json, lockfile, pubspec.yaml and installer carries the root version.
+      - name: One version everywhere
+        run: npm run versions:check
+
       - name: Standalone agent parses
         run: node --check tools/standalone-agent.mjs
 

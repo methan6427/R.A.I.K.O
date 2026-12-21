@@ -63,6 +63,12 @@
         "file": "apps/portal/src/lib/match.test.ts",
         "name": "tests come from tests.json and link to the branch the plan was read from"
       }
+    ],
+    "SP03-C08": [
+      {
+        "file": "scripts/test/versions.test.mjs",
+        "name": "one version in every package and app"
+      }
     ]
   }
 }

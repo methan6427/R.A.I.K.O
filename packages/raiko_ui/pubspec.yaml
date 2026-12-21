@@ -1,6 +1,6 @@
 name: raiko_ui
 description: Shared R.A.I.K.O UI components.
-version: 0.1.0
+version: 0.3.0
 publish_to: none
 
 environment:

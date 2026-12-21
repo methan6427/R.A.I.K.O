@@ -61,7 +61,9 @@ To build a signed APK locally, write `apps/mobile/android/key.properties` with `
 
 On `adam`, as the last commit of the sprint:
 
-1. set the version in `package.json` and `apps/mobile/pubspec.yaml`;
+1. `npm run versions -- <version>` sets it in every package.json, lockfile, pubspec.yaml and
+   installer script, with the build number derived from it (0.3.0 is build 300). CI runs
+   `npm run versions:check` and fails if any file disagrees;
 2. write `docs/releases/v<version>.md` (see `docs/releases/README.md`);
 3. mark the commit done in the plan, `npm run sprints`, commit, push.
 

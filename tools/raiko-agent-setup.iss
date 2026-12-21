@@ -3,7 +3,7 @@
 
 [Setup]
 AppName=R.A.I.K.O Agent
-AppVersion=0.1.0
+AppVersion=0.3.0
 AppPublisher=R.A.I.K.O
 AppPublisherURL=https://github.com/methan6427/R.A.I.K.O
 AppSupportURL=https://github.com/methan6427/R.A.I.K.O/issues
@@ -12,7 +12,7 @@ AppUpdatesURL=https://github.com/methan6427/R.A.I.K.O/releases
 DefaultDirName={pf}\R.A.I.K.O Agent
 DefaultGroupName=R.A.I.K.O Agent
 OutputDir=dist
-OutputBaseFilename=raiko-agent-setup-0.1.0
+OutputBaseFilename=raiko-agent-setup-0.3.0
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\raiko-agent.exe

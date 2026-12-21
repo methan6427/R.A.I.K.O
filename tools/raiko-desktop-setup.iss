@@ -4,7 +4,7 @@
 [Setup]
 AppId={{E4A7C2F1-83B5-4D2E-9F6A-1C3B8E0D5A72}
 AppName=R.A.I.K.O Desktop
-AppVersion=0.1.0
+AppVersion=0.3.0
 AppPublisher=R.A.I.K.O
 AppPublisherURL=https://github.com/methan6427/R.A.I.K.O
 AppSupportURL=https://github.com/methan6427/R.A.I.K.O/issues
@@ -13,7 +13,7 @@ AppUpdatesURL=https://github.com/methan6427/R.A.I.K.O/releases
 DefaultDirName={autopf}\R.A.I.K.O Desktop
 DefaultGroupName=R.A.I.K.O Desktop
 OutputDir=dist
-OutputBaseFilename=raiko-desktop-setup-0.1.0
+OutputBaseFilename=raiko-desktop-setup-0.3.0
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\desktop.exe

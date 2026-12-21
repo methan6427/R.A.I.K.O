@@ -1,7 +1,7 @@
 {
   "name": "raiko",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "workspaces": [
     "apps/backend",
     "apps/agent-windows",
@@ -13,6 +13,8 @@
     "test:tooling": "node --test \"scripts/test/*.test.mjs\"",
     "sprints": "node scripts/sprints.mjs",
     "sprints:check": "node scripts/sprints.mjs --check",
+    "versions": "node scripts/versions.mjs set",
+    "versions:check": "node scripts/versions.mjs",
     "dev:backend": "npm run dev --workspace @raiko/backend",
     "dev:agent": "npm run dev --workspace @raiko/agent-windows"
   }

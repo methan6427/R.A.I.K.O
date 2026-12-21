@@ -78,7 +78,7 @@ The plan is `docs/sprints/sprints.json`. Sprint N is `SPnn` and ships as version
 - Required checks are named exactly `check` and `build` (`.github/workflows/ci.yml`). Do not
   rename those jobs. `pipeline.yml` and `cd.yml` call `ci.yml`.
 - Before pushing, run what `check` runs: `npm test`, `npm run test:tooling`,
-  `npm run sprints:check`, and `flutter analyze` + `flutter test` in each Flutter package you
+  `npm run sprints:check`, `npm run versions:check`, and `flutter analyze` + `flutter test` in each Flutter package you
   touched.
 - `cd.yml` releases when `main` moves and `docs/releases/v<version>.md` exists for a version that
   has no tag yet. See `docs/RELEASING.md`.
