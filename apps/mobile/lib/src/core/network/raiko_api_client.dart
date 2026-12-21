@@ -9,6 +9,9 @@ class RaikoApiClient {
 
   RaikoBackendConfig _config;
 
+  /// The signed-in account's token, used when Settings has no shared token.
+  String sessionToken = '';
+
   void updateConfig(RaikoBackendConfig nextConfig) {
     _config = nextConfig;
   }
@@ -82,7 +85,8 @@ Future<Map<String, dynamic>> _getJson(String path) async {
   void _applyRequestHeaders(HttpClientRequest request) {
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
-    final token = _config.authToken.trim();
+    final shared = _config.authToken.trim();
+    final token = shared.isNotEmpty ? shared : sessionToken.trim();
     if (token.isNotEmpty) {
       request.headers.set('x-raiko-token', token);
     }

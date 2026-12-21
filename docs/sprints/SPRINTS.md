@@ -83,7 +83,7 @@ Each person signs up, verifies their email and sees only their own PCs. The code
 | SP04-C03 | backend | planned | Sign up, log in and verify email (Gmail SMTP from env, never in code) | Sign up, verify and log in end to end with a fake mailer; a used or expired link is refused; login is rate limited. | 5 |
 | SP04-C04 | backend | planned | Devices and agent registration belong to their owner | A user lists and commands only their own agents; another user's agent ID returns 404; heartbeats keep the owner. | 4 |
 | SP04-C05 | mobile | planned | Sign in and sign up screens, token in secure storage, signed-out start | Widget tests: the form validates, errors show, a stored token skips sign-in, signing out clears it. | 5 |
-| SP04-C06 | agent | planned | Claim a PC by QR code: the agent shows a code, the phone scans it | A claim code works once and expires; the scanned PC appears in the user's list. | 0 |
+| SP04-C06 | agent | planned | Claim a PC by QR code: the agent shows a code, the phone scans it | A claim code works once and expires; the scanned PC appears in the user's list. | 11 |
 | SP04-C07 | backend | planned | Per-user activity log and settings, rate limits and clear error messages | Activity is filtered by user; limits answer 429 with a retry time; the app shows each error in plain words. | 0 |
 | SP04-C08 | tooling | planned | Format all Dart code and make the format check block CI | dart format --set-exit-if-changed passes on every Dart package; workflows.test.mjs checks the step is no longer a warning. | 0 |
 

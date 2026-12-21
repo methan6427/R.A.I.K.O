@@ -19,6 +19,8 @@ import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import qrcode from 'qrcode-terminal';
+import { claimQrPayload, minutesLeft, requestClaimCode } from './claim.mjs';
 
 // ─── Configuration ───────────────────────────────────────────────────────────
 
@@ -77,6 +79,36 @@ const AGENT_NAME     = pick('RAIKO_AGENT_NAME', 'agentName', `RAIKO Agent (${hos
 const DRY_RUN        = pick('RAIKO_DRY_RUN', 'dryRun', 'false').toLowerCase() === 'true';
 const HEARTBEAT_MS   = Number(pick('RAIKO_HEARTBEAT_MS', 'heartbeatMs', '15000'));
 const RECONNECT_MS   = Number(pick('RAIKO_RECONNECT_MS', 'reconnectMs', '5000'));
+
+// ─── Claim by QR code ────────────────────────────────────────────────────────
+// After the first registration the agent asks the backend for a one-time code
+// and shows it as a QR code; the phone scans it to add this PC to its account.
+// An already-claimed PC shows no code unless started with --claim.
+
+const FORCE_CLAIM = process.argv.includes('--claim') || process.env.RAIKO_CLAIM === '1';
+let claimOffered = false;
+
+async function offerClaimCode() {
+  claimOffered = true;
+  try {
+    const { code, expiresAt, owned } = await requestClaimCode({
+      backendWsUrl: BACKEND_WS_URL,
+      token: AUTH_TOKEN,
+      agentId: AGENT_ID,
+    });
+    if (owned && !FORCE_CLAIM) {
+      console.log('[RAIKO] This PC is on an account. Start with --claim to move it to another one.');
+      return;
+    }
+    console.log('\n  Add this PC in the RAIKO app: Devices > Add a PC, then scan:\n');
+    qrcode.generate(claimQrPayload(code), { small: true });
+    console.log(`\n  Or type the code: ${code}`);
+    console.log(`  It works once and expires in ${minutesLeft(expiresAt)} minutes.\n`);
+  } catch (error) {
+    claimOffered = false; // try again after the next reconnect
+    console.error(`[RAIKO] ${error.message}`);
+  }
+}
 
 // ─── Command Handlers ────────────────────────────────────────────────────────
 
@@ -158,6 +190,7 @@ function connect() {
       switch (type) {
         case 'ack':
           console.log(`[RAIKO] ${payload.message}`);
+          if (!claimOffered) void offerClaimCode();
           break;
 
         case 'error':

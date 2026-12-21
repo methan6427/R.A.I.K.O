@@ -40,6 +40,7 @@ class RaikoMobileApp extends StatelessWidget {
           initialBackendConfig: initialBackendConfig,
           autoStartBackend: autoStartBackend,
           onLogout: signOut,
+          auth: auth,
         ),
       ),
     );

@@ -131,6 +131,14 @@ export class DeviceRegistry {
     return undefined;
   }
 
+  /** A claimed PC that is online moves to its new owner straight away. */
+  setAgentOwner(agentId: string, ownerId: string): void {
+    const agent = this.agents.get(agentId);
+    if (agent) {
+      agent.ownerId = ownerId;
+    }
+  }
+
   getAgent(agentId: string): ConnectedAgent | undefined {
     return this.agents.get(agentId);
   }

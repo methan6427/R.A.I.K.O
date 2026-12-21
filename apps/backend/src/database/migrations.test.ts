@@ -46,6 +46,7 @@ async function assertAccountsSchema(database: PostgresDatabase): Promise<void> {
   assert.ok((await columns(database, "agents")).includes("user_id"), "agents.user_id is missing");
   assert.ok((await columns(database, "auth_keys")).includes("api_key"), "auth_keys is missing");
   assert.ok((await columns(database, "email_verification_tokens")).includes("token"), "email_verification_tokens is missing");
+  assert.ok((await columns(database, "agent_claim_codes")).includes("code_hash"), "agent_claim_codes is missing");
 }
 
 async function snapshot(database: PostgresDatabase) {
@@ -62,12 +63,13 @@ test("[SP04-C01] the accounts migrations build the schema on an empty database",
     await copyMigrations(dir);
     const applied = await database.migrate();
 
-    assert.equal(applied.length, 6);
+    assert.equal(applied.length, 7);
     assert.deepEqual(applied.slice(2), [
       "0003_add_auth_to_users.sql",
       "0004_create_auth_keys.sql",
       "0005_create_email_verification_tokens.sql",
       "0006_add_user_id_to_agents.sql",
+      "0007_create_agent_claim_codes.sql",
     ]);
     await assertAccountsSchema(database);
   } finally {
@@ -98,6 +100,7 @@ test("[SP04-C01] a 0.3 database upgrades in place and keeps its rows", async () 
       "0004_create_auth_keys.sql",
       "0005_create_email_verification_tokens.sql",
       "0006_add_user_id_to_agents.sql",
+      "0007_create_agent_claim_codes.sql",
     ]);
     await database.migrate();
     await assertAccountsSchema(database);
@@ -127,7 +130,7 @@ test("[SP04-C01] running the migrations a second time changes nothing", async ()
 
     assert.deepEqual(await database.migrate(), []);
     assert.deepEqual(await snapshot(database), before);
-    assert.equal(before.history.length, 6);
+    assert.equal(before.history.length, 7);
   } finally {
     await database.close();
     await fs.rm(dir, { recursive: true, force: true });

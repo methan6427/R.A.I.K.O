@@ -69,7 +69,7 @@ class RaikoVoiceEngine extends ChangeNotifier {
         await _wakeWordDetector.initialize(porcupineAccessKey);
       }
       await _stt.initialize();
-      await _intentParser.initialize(client.baseHttpUrl, client.authToken);
+      await _intentParser.initialize(client.baseHttpUrl, client.connectionToken);
 
       _initialized = true;
       _state = RaikoVoiceState.idle;
@@ -334,7 +334,7 @@ class RaikoVoiceEngine extends ChangeNotifier {
       final uri = Uri.parse(baseUrl).resolve('api/tts');
       final request = await _httpClient.postUrl(uri);
       request.headers.set('Content-Type', 'application/json');
-      request.headers.set('x-raiko-token', client.authToken);
+      request.headers.set('x-raiko-token', client.connectionToken);
 
       final body = jsonEncode({
         'text': text,

@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:raiko_ui/raiko_ui.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import '../../../core/auth/auth_service.dart';
 import '../../../core/config/raiko_backend_config.dart';
 import '../../../core/identity/raiko_identity.dart';
 import '../../../core/network/raiko_ws_client.dart';
 import '../../../core/settings/raiko_settings_store.dart';
 import '../../../core/voice/raiko_voice_engine.dart';
+import '../../devices/device_claim_screen.dart';
 import '../../voice/voice_relay_modal.dart';
 import 'activity_tab.dart';
 import 'devices_tab.dart';
@@ -23,6 +25,7 @@ class MobileDashboardScreen extends StatefulWidget {
     this.initialBackendConfig = RaikoBackendConfig.defaults,
     this.autoStartBackend = true,
     this.onLogout,
+    this.auth,
   });
 
   final RaikoIdentity identity;
@@ -30,6 +33,10 @@ class MobileDashboardScreen extends StatefulWidget {
   final RaikoBackendConfig initialBackendConfig;
   final bool autoStartBackend;
   final VoidCallback? onLogout;
+
+  /// The signed-in session: its token connects when Settings has none,
+  /// and it is the account a claimed PC goes to.
+  final AuthService? auth;
 
   @override
   State<MobileDashboardScreen> createState() => _MobileDashboardScreenState();
@@ -68,7 +75,22 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
     authTokenController = TextEditingController(text: client.authToken);
     deviceNameController = TextEditingController(text: client.deviceName);
     if (widget.autoStartBackend) {
-      unawaited(client.start());
+      unawaited(_start());
+    }
+  }
+
+  Future<void> _start() async {
+    client.useSessionToken(await widget.auth?.getJWT());
+    await client.start();
+  }
+
+  Future<void> _addPc(AuthService auth) async {
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => DeviceClaimScreen(auth: auth)),
+    );
+    if (added == true && client.isConnected) {
+      // The backend pushes the new list too; this covers a missed push.
+      await client.loadOverview();
     }
   }
 
@@ -236,7 +258,10 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       HomeTab(client: client, onConnect: _connect),
-      DevicesTab(client: client),
+      DevicesTab(
+        client: client,
+        onAddPc: widget.auth == null ? null : () => _addPc(widget.auth!),
+      ),
       ActivityTab(client: client),
       SettingsTab(
         client: client,

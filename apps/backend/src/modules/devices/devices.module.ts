@@ -17,6 +17,8 @@ import { canAccess, OPERATOR, ownerIdOf, type Principal } from "../auth/principa
 export type RegistrationResult = { ok: true } | { ok: false; message: string };
 
 export class DevicesModule {
+  private readonly changeListeners = new Set<() => void>();
+
   constructor(
     private readonly repository: DevicesRepository,
     private readonly registry: DeviceRegistry,
@@ -134,6 +136,31 @@ export class DevicesModule {
       return connected.ownerId;
     }
     return (await this.repository.getAgentOwner(agentId)) ?? null;
+  }
+
+  /** Whether an agent has ever registered. */
+  async agentExists(agentId: string): Promise<boolean> {
+    return this.registry.getAgent(agentId) !== undefined || (await this.repository.getAgentOwner(agentId)) !== undefined;
+  }
+
+  /** Gives the PC to the account that redeemed its claim code. */
+  async claimAgent(agentId: string, userId: string): Promise<void> {
+    await this.repository.setAgentOwner(agentId, userId);
+    this.registry.setAgentOwner(agentId, userId);
+    this.logger.info("Agent claimed", { agentId });
+    this.notifyChanged();
+  }
+
+  /** Called when ownership changes outside a socket, so connected apps get fresh lists. */
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
+  }
+
+  private notifyChanged(): void {
+    for (const listener of this.changeListeners) {
+      listener();
+    }
   }
 
   async markHeartbeat(clientId: string, status: ConnectionStatus, sentAt: string): Promise<void> {

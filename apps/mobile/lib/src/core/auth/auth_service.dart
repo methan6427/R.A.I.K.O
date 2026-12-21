@@ -94,6 +94,25 @@ class AuthService {
     }
   }
 
+  /// Adds the PC whose claim code was scanned or typed to this account.
+  /// Returns the server's confirmation, naming the PC.
+  Future<String> claimPc(String code) async {
+    final token = await _storage.getJWT();
+    if (token == null) throw const AuthException('Sign in again to add a PC.');
+
+    final response = await _post('/api/claims', {'code': code}, token: token);
+    if (response.status == 200) {
+      return (response.body['message'] as String?) ??
+          'The PC is now on your account.';
+    }
+    if (response.status == 401) {
+      throw const AuthException(
+        'Your session has ended. Sign out and sign in again to add a PC.',
+      );
+    }
+    throw AuthException(response.error ?? 'Could not add the PC. Try again.');
+  }
+
   Future<_Reply> _post(
     String path,
     Map<String, dynamic>? body, {
@@ -144,5 +163,6 @@ class _Reply {
   final int status;
   final Map<String, dynamic> body;
 
-  String? get error => body['error'] as String?;
+  /// The auth routes answer with `error`; the others with `message`.
+  String? get error => (body['error'] ?? body['message']) as String?;
 }

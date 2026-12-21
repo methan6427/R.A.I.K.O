@@ -51,6 +51,21 @@ class RaikoWsClient extends ChangeNotifier {
   String get websocketUrl => _config.websocketUrl;
   String get authToken => _config.authToken;
 
+  String _sessionToken = '';
+
+  /// What the backend sees: the shared token from Settings when one is set
+  /// (operator mode, every PC), else the signed-in account (its own PCs).
+  String get connectionToken {
+    final shared = authToken.trim();
+    return shared.isNotEmpty ? shared : _sessionToken;
+  }
+
+  /// The signed-in account's token; null when signed out.
+  void useSessionToken(String? token) {
+    _sessionToken = token?.trim() ?? '';
+    _apiClient.sessionToken = _sessionToken;
+  }
+
   RaikoAgentInfo? get selectedAgent {
     for (final RaikoAgentInfo agent in agents) {
       if (agent.id == selectedAgentId) {
@@ -100,9 +115,10 @@ class RaikoWsClient extends ChangeNotifier {
         await existingSocket.close();
       }
 
-      final headers = authToken.trim().isEmpty
+      final token = connectionToken;
+      final headers = token.isEmpty
           ? null
-          : <String, dynamic>{'x-raiko-token': authToken.trim()};
+          : <String, dynamic>{'x-raiko-token': token};
       final socket = await WebSocket.connect(websocketUrl, headers: headers);
       _socket = socket;
       isConnected = false;

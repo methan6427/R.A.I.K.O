@@ -164,6 +164,52 @@
         "name": "a stored token skips sign-in, and signing out clears it"
       }
     ],
+    "SP04-C06": [
+      {
+        "file": "apps/backend/src/server/claim.test.ts",
+        "name": "a claim code works once"
+      },
+      {
+        "file": "apps/backend/src/server/claim.test.ts",
+        "name": "a claim code expires, and a new code replaces the old one"
+      },
+      {
+        "file": "apps/backend/src/server/claim.test.ts",
+        "name": "the scanned PC appears in the user's list and takes commands"
+      },
+      {
+        "file": "apps/backend/src/server/claim.test.ts",
+        "name": "only the PC or its owner gets a code, and only a signed-in user claims"
+      },
+      {
+        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "name": "the QR code or the typed code gives the claim code"
+      },
+      {
+        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "name": "scanning the PC adds it to the account"
+      },
+      {
+        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "name": "a used or expired code shows the server's reason and stays"
+      },
+      {
+        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "name": "the phone connects as its account unless Settings has a"
+      },
+      {
+        "file": "scripts/test/agent-claim.test.mjs",
+        "name": "asks the backend that its WebSocket URL points at"
+      },
+      {
+        "file": "scripts/test/agent-claim.test.mjs",
+        "name": "the QR code carries the one-time code and never the token"
+      },
+      {
+        "file": "scripts/test/agent-claim.test.mjs",
+        "name": "a refusal comes back as the server's reason"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

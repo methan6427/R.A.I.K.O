@@ -7,9 +7,12 @@ import '../../../core/network/raiko_ws_client.dart';
 import 'helpers.dart';
 
 class DevicesTab extends StatelessWidget {
-  const DevicesTab({super.key, required this.client});
+  const DevicesTab({super.key, required this.client, this.onAddPc});
 
   final RaikoWsClient client;
+
+  /// Opens the claim screen; null when nobody is signed in.
+  final VoidCallback? onAddPc;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +59,20 @@ class DevicesTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
+
+        if (onAddPc != null) ...[
+          OutlinedButton.icon(
+            onPressed: onAddPc,
+            icon: const Icon(Icons.add_to_queue_rounded),
+            label: const Text('Add a PC'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: RaikoColors.accentStrong,
+              side: const BorderSide(color: RaikoColors.accentStrong),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
 
         // --- Agents ---
         if (client.agents.isNotEmpty) ...[

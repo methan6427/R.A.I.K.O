@@ -4,6 +4,7 @@ import { createReadStream, unlinkSync } from "fs";
 import type { ModuleContainer } from "./module-container.js";
 import type { PostgresDatabase } from "../database/database.js";
 import { registerAuthRoutes } from "../modules/auth/auth-routes.js";
+import { registerClaimRoutes } from "./claim-routes.js";
 import { resolvePrincipal, type Principal } from "../modules/auth/principal.js";
 import { verifyJWT } from "../utils/jwt.js";
 import type { Mailer } from "../utils/email.js";
@@ -15,6 +16,7 @@ export async function registerRoutes(
   mailer: Mailer,
 ): Promise<void> {
   await registerAuthRoutes(app, database, mailer);
+  registerClaimRoutes(app, modules, database);
   app.get("/health", async () => ({
     status: "ok",
     uptime: process.uptime(),
@@ -284,7 +286,7 @@ function ownerFilter(principal: Principal, parameterIndex: number): { sql: strin
  * A signed-in user sends `Authorization: Bearer <jwt>`; the operator and older
  * clients send `x-raiko-token`. Replies 401 and returns null otherwise.
  */
-async function ensureAuthorized(
+export async function ensureAuthorized(
   modules: ModuleContainer,
   database: PostgresDatabase,
   request: FastifyRequest,

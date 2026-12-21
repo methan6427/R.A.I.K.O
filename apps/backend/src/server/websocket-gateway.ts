@@ -34,6 +34,12 @@ export function attachWebSocketGateway(
   logger: Logger,
   database?: DatabaseClient,
 ): void {
+  modules.devices.onChange(() => {
+    broadcastSnapshots(modules).catch((error: unknown) => {
+      logger.error("Failed to send snapshots after an ownership change", serializeError(error));
+    });
+  });
+
   const wss = new WebSocketServer({
     server,
     path: "/ws",
