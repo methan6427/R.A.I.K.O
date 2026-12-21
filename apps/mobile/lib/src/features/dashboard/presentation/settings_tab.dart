@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:raiko_ui/raiko_ui.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import '../../../core/auth/auth_service.dart';
 import '../../../core/network/raiko_ws_client.dart';
 import '../../../core/settings/raiko_settings_store.dart';
 import 'connection_status_panel.dart';
@@ -20,6 +21,7 @@ class SettingsTab extends StatelessWidget {
     required this.onApplyIdentitySettings,
     required this.onConnect,
     required this.onVoiceSettingsChanged,
+    this.onLogout,
   });
 
   final RaikoWsClient client;
@@ -32,6 +34,7 @@ class SettingsTab extends StatelessWidget {
   final VoidCallback onApplyIdentitySettings;
   final Future<void> Function() onConnect;
   final VoidCallback onVoiceSettingsChanged;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -194,8 +197,120 @@ class SettingsTab extends StatelessWidget {
           settings: settings,
           onSettingsChanged: onVoiceSettingsChanged,
         ),
+        const SizedBox(height: 16),
+
+        // --- Account ---
+        _AccountCard(onLogout: onLogout),
         const SizedBox(height: 100),
       ],
+    );
+  }
+}
+
+class _AccountCard extends StatefulWidget {
+  const _AccountCard({this.onLogout});
+  final VoidCallback? onLogout;
+
+  @override
+  State<_AccountCard> createState() => _AccountCardState();
+}
+
+class _AccountCardState extends State<_AccountCard> {
+  final _auth = AuthService();
+  bool _regenerating = false;
+
+  Future<void> _regenerateKey() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RaikoColors.backgroundRaised,
+        title: const Text('Regenerate API Key?'),
+        content: const Text(
+          'The old key will stop working immediately. Your agent config.json must be updated with the new key.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Regenerate', style: TextStyle(color: RaikoColors.warning)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _regenerating = true);
+    try {
+      await _auth.regenerateAPIKey();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('New API key sent to your email. Update your agent!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: RaikoColors.danger),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _regenerating = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RaikoColors.backgroundRaised,
+        title: const Text('Sign Out?'),
+        content: const Text('You will be returned to the sign-in screen.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Sign Out', style: TextStyle(color: RaikoColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    // The sign-in gate forgets the session and shows the sign-in screen.
+    widget.onLogout?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RaikoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.account_circle_outlined, color: RaikoColors.textMuted, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'Account',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          RaikoButton(
+            label: _regenerating ? 'Sending…' : 'Regenerate Agent API Key',
+            icon: Icons.vpn_key_rounded,
+            isSecondary: true,
+            onPressed: _regenerating ? null : _regenerateKey,
+          ),
+          const SizedBox(height: 12),
+          RaikoButton(
+            label: 'Sign Out',
+            icon: Icons.logout_rounded,
+            onPressed: _logout,
+          ),
+        ],
+      ),
     );
   }
 }

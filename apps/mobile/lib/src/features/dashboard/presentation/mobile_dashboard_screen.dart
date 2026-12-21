@@ -22,12 +22,14 @@ class MobileDashboardScreen extends StatefulWidget {
     required this.settings,
     this.initialBackendConfig = RaikoBackendConfig.defaults,
     this.autoStartBackend = true,
+    this.onLogout,
   });
 
   final RaikoIdentity identity;
   final RaikoSettingsStore settings;
   final RaikoBackendConfig initialBackendConfig;
   final bool autoStartBackend;
+  final VoidCallback? onLogout;
 
   @override
   State<MobileDashboardScreen> createState() => _MobileDashboardScreenState();
@@ -250,6 +252,7 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
           unawaited(_applyAndPersistIdentitySettings());
         },
         onConnect: _connect,
+        onLogout: widget.onLogout,
         onVoiceSettingsChanged: () {
           unawaited(_initializeVoiceEngine());
         },

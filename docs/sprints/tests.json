@@ -142,6 +142,28 @@
         "name": "a socket with no valid token is refused"
       }
     ],
+    "SP04-C05": [
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "the sign-in form checks its fields before asking the server"
+      },
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "the sign-up form checks the password rules and the confirmation"
+      },
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "the server"
+      },
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "signing in keeps the token in secure storage and opens the app"
+      },
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "a stored token skips sign-in, and signing out clears it"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",
