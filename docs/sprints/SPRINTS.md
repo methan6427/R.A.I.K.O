@@ -89,7 +89,7 @@ Each person signs up, verifies their email and sees only their own PCs. The code
 | SP04-C09 | backend | planned | No shared token: people use their own sign-in, and each PC gets its own secret | A PC enrolls by itself and only a hash of its secret is stored; any other token is refused; a PC speaks only for itself; removing a PC ends its secret; opening the app renews the sign-in. | 9 |
 | SP04-C10 | agent | planned | The agent sets itself up: no address, token or config file, and its secret is encrypted on disk | A first start enrolls and shows a code; a second start reuses the saved secret; a removed PC enrolls again; an outage never drops the secret; the secret is not readable in the file. | 13 |
 | SP04-C11 | mobile | planned | The app needs only a sign-in and a scan: no address or token fields, and plain words everywhere | Widget tests: no address or token field is shown; an empty list offers Add a PC; restart and shutdown ask first; a PC that is off says so. | 14 |
-| SP04-C12 | desktop | planned | The desktop app signs in with an account and controls the same PCs as the phone | Widget tests: signed out shows the sign-in form; a stored sign-in skips it; signing out clears it. | 0 |
+| SP04-C12 | desktop | planned | The desktop app signs in with an account and controls the same PCs as the phone | Widget tests: signed out shows the sign-in form; a stored sign-in skips it; signing out clears it. | 5 |
 | SP04-C13 | release | planned | Installers ask no questions: one click on Windows, one file on Linux | installer tests: no address or token prompt and no config with a token is shipped; starting at sign-in is a choice that is off by default. | 0 |
 
 ## SP05

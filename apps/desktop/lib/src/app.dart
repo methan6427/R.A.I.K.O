@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:shared_theme/shared_theme.dart';
-import 'core/settings/desktop_settings_store.dart';
-import 'features/dashboard/presentation/desktop_dashboard_screen.dart';
+import 'package:raiko_client/raiko_client.dart';
 
+/// RAIKO on a computer: the shared app. A PC's code is typed, not scanned.
 class RaikoDesktopApp extends StatelessWidget {
-  const RaikoDesktopApp({super.key, required this.initialSettings});
+  const RaikoDesktopApp({
+    super.key,
+    required this.identity,
+    required this.settings,
+    this.autoStartBackend = true,
+  });
 
-  final DesktopSettings initialSettings;
+  final RaikoIdentity identity;
+  final RaikoSettingsStore settings;
+  final bool autoStartBackend;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'R.A.I.K.O Desktop',
-      theme: buildRaikoTheme(),
-      home: DesktopDashboardScreen(initialSettings: initialSettings),
+    return RaikoApp(
+      identity: identity,
+      settings: settings,
+      autoStartBackend: autoStartBackend,
     );
   }
 }

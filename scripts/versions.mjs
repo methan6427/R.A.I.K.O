@@ -27,6 +27,7 @@ export const FILES = [
   { file: 'apps/mobile/pubspec.yaml', kind: 'pubspec', build: true },
   { file: 'apps/desktop/pubspec.yaml', kind: 'pubspec', build: true },
   { file: 'packages/raiko_ui/pubspec.yaml', kind: 'pubspec', build: false },
+  { file: 'packages/raiko_client/pubspec.yaml', kind: 'pubspec', build: false },
   { file: 'packages/shared_theme/pubspec.yaml', kind: 'pubspec', build: false },
   { file: 'tools/raiko-agent-setup.iss', kind: 'iss' },
   { file: 'tools/raiko-desktop-setup.iss', kind: 'iss' },

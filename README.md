@@ -143,11 +143,12 @@ For detailed Docker deployment instructions, see [DOCKER_DEPLOYMENT.md](DOCKER_D
 ```text
 apps/
   mobile/          Flutter mobile client (Android + iOS)
-  desktop/         Flutter Windows client (scaffolded)
+  desktop/         Flutter Windows client: the same app as the phone, in a window
   backend/         Fastify + WebSocket control backend (TypeScript, PostgreSQL)
   agent-windows/   Workspace-aware Windows Node agent (dev mode)
 
 packages/
+  raiko_client/    The app itself: sign-in, PCs, commands, activity, settings
   raiko_ui/        Shared Flutter widgets
   shared_theme/    Shared Flutter tokens and theme
   shared_types/    Shared TypeScript contracts (used by backend + agent)
@@ -180,6 +181,7 @@ graph TB
     SharedTypes["📦 shared_types<br/>(TypeScript)"]
     SharedTheme["📦 shared_theme<br/>(Flutter)"]
     RaikoUI["📦 raiko_ui<br/>(Flutter)"]
+    RaikoClient["📦 raiko_client<br/>(Flutter)"]
     
     Backend["🔙 backend<br/>(Fastify)"]
     Agent["🖥️ agent-windows<br/>(Node)"]
@@ -188,14 +190,15 @@ graph TB
     
     SharedTypes -->|"TypeScript contracts"| Backend
     SharedTypes -->|"TypeScript contracts"| Agent
-    SharedTheme -->|"Colors, Theme"| Mobile
-    SharedTheme -->|"Colors, Theme"| Desktop
-    RaikoUI -->|"Widgets, Components"| Mobile
-    RaikoUI -->|"Widgets, Components"| Desktop
+    SharedTheme -->|"Colors, Theme"| RaikoClient
+    RaikoUI -->|"Widgets, Components"| RaikoClient
+    RaikoClient -->|"The app"| Mobile
+    RaikoClient -->|"The app"| Desktop
     
     style SharedTypes fill:#f59e0b,color:#000
     style SharedTheme fill:#f59e0b,color:#000
     style RaikoUI fill:#f59e0b,color:#000
+    style RaikoClient fill:#f59e0b,color:#000
     style Backend fill:#06b6d4,color:#fff
     style Agent fill:#8b5cf6,color:#fff
     style Mobile fill:#4f46e5,color:#fff
@@ -204,8 +207,8 @@ graph TB
 
 ## Stack
 
-- **Flutter** — Mobile (Android/iOS) and desktop (Windows) apps, shared via the `raiko_ui` and
-  `shared_theme` packages.
+- **Flutter** — Mobile (Android/iOS) and desktop (Windows) apps. Both run the same code from
+  `raiko_client`, built on `raiko_ui` and `shared_theme`; the phone adds the camera and voice.
 - **Node.js + TypeScript** — Backend (Fastify) and Windows agent. Workspaces are managed at the repo
   root (`npm install` once).
 - **Fastify + WebSocket (`ws`)** — HTTP API with real-time WebSocket gateway for device registration, heartbeat, command dispatch, and status streaming.
@@ -421,6 +424,12 @@ Build a release APK pointed at production:
 ```bash
 cd apps/mobile
 flutter build apk --release --dart-define=RAIKO_SERVER_URL=https://raiko.<your-domain>
+```
+
+Build the desktop app (`apps\desktop\build\windows\x64\runner\Release`):
+```bash
+cd apps/desktop
+flutter build windows --release --dart-define=RAIKO_SERVER_URL=https://raiko.<your-domain>
 ```
 
 The address is built into the app, so the person who uses it fills in nothing. Developers can

@@ -136,23 +136,23 @@
     ],
     "SP04-C05": [
       {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
         "name": "the sign-in form checks its fields before asking the server"
       },
       {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
         "name": "the sign-up form checks the password rules and the confirmation"
       },
       {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
         "name": "the server"
       },
       {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
         "name": "signing in keeps the token in secure storage and opens the app"
       },
       {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
         "name": "a stored token skips sign-in, and signing out clears it"
       }
     ],
@@ -174,15 +174,15 @@
         "name": "only the PC itself gets a code, and only a signed-in user claims"
       },
       {
-        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "file": "packages/raiko_client/test/devices/device_claim_test.dart",
         "name": "the QR code or the typed code gives the claim code"
       },
       {
-        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "file": "packages/raiko_client/test/devices/device_claim_test.dart",
         "name": "scanning the PC adds it to the account"
       },
       {
-        "file": "apps/mobile/test/devices/device_claim_test.dart",
+        "file": "packages/raiko_client/test/devices/device_claim_test.dart",
         "name": "a used or expired code shows the server's reason and stays"
       },
       {
@@ -212,19 +212,19 @@
         "name": "failures are answered in plain words, without internals"
       },
       {
-        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "file": "packages/raiko_client/test/network/plain_errors_test.dart",
         "name": "the app shows each error in plain words"
       },
       {
-        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "file": "packages/raiko_client/test/network/plain_errors_test.dart",
         "name": "a 429 from the server shows how long to wait"
       },
       {
-        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "file": "packages/raiko_client/test/network/plain_errors_test.dart",
         "name": "the server's own words are shown, its internals are not"
       },
       {
-        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "file": "packages/raiko_client/test/network/plain_errors_test.dart",
         "name": "sign-in says how long to wait when limited"
       }
     ],
@@ -328,60 +328,82 @@
     ],
     "SP04-C11": [
       {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
-        "name": "the session is renewed on start, and only the server ends it"
-      },
-      {
-        "file": "apps/mobile/test/auth/auth_flow_test.dart",
-        "name": "sign-in shows no server address; a long press on the name does"
-      },
-      {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
-        "name": "Settings asks for no address and no token"
-      },
-      {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "apps/mobile/test/widget_test.dart",
         "name": "opening the app does not ask for the microphone"
       },
       {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
+        "name": "the session is renewed on start, and only the server ends it"
+      },
+      {
+        "file": "packages/raiko_client/test/auth/auth_flow_test.dart",
+        "name": "sign-in shows no server address; a long press on the name does"
+      },
+      {
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
+        "name": "Settings asks for no address and no token"
+      },
+      {
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
         "name": "with no PC yet, the app shows how to add one"
       },
       {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
         "name": "lock runs at once; restart and shut down ask first"
       },
       {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
         "name": "a PC that is off says so and gets no commands"
       },
       {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
         "name": "a PC is removed only after asking"
       },
       {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
         "name": "results, lost connections and an ended sign-in are"
       },
       {
-        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
         "name": "Activity shows commands and PCs, not heartbeats"
       },
       {
-        "file": "apps/mobile/test/network/connection_test.dart",
+        "file": "packages/raiko_client/test/network/connection_test.dart",
         "name": "a server address is http or https, and https when it is"
       },
       {
-        "file": "apps/mobile/test/network/connection_test.dart",
+        "file": "packages/raiko_client/test/network/connection_test.dart",
         "name": "the addresses and token typed into older versions are"
       },
       {
-        "file": "apps/mobile/test/network/connection_test.dart",
+        "file": "packages/raiko_client/test/network/connection_test.dart",
         "name": "the phone connects with its own sign-in, sent as a header,"
       },
       {
-        "file": "apps/mobile/test/network/connection_test.dart",
+        "file": "packages/raiko_client/test/network/connection_test.dart",
         "name": "a failed connection is tried again, a refused sign-in is"
+      }
+    ],
+    "SP04-C12": [
+      {
+        "file": "apps/desktop/test/widget_test.dart",
+        "name": "signed out, the desktop app shows the sign-in form"
+      },
+      {
+        "file": "apps/desktop/test/widget_test.dart",
+        "name": "a stored sign-in skips the form, and signing out"
+      },
+      {
+        "file": "apps/desktop/test/widget_test.dart",
+        "name": "the shared token an older version stored is deleted"
+      },
+      {
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
+        "name": "in a wide window the tabs are at the side and a"
+      },
+      {
+        "file": "packages/raiko_client/test/dashboard/dashboard_test.dart",
+        "name": "without a camera, a PC is added by typing its code"
       }
     ],
     "SP05-C01": [

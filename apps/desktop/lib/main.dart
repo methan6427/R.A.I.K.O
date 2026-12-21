@@ -1,9 +1,14 @@
-import 'package:flutter/material.dart';
-import 'src/app.dart';
-import 'src/core/settings/desktop_settings_store.dart';
+import 'dart:io';
 
-void main() {
+import 'package:flutter/material.dart';
+import 'package:raiko_client/raiko_client.dart';
+
+import 'src/app.dart';
+import 'src/old_settings.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final settings = DesktopSettingsStore.load();
-  runApp(RaikoDesktopApp(initialSettings: settings));
+  removeOldSettings(Platform.environment['APPDATA']);
+  final (:identity, :settings) = await loadRaiko();
+  runApp(RaikoDesktopApp(identity: identity, settings: settings));
 }

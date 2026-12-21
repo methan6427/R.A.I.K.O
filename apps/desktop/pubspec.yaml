@@ -9,15 +9,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  raiko_ui:
-    path: ../../packages/raiko_ui
-  shared_theme:
-    path: ../../packages/shared_theme
+  raiko_client:
+    path: ../../packages/raiko_client
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_secure_storage: ^10.1.0
 
 flutter:
   uses-material-design: true

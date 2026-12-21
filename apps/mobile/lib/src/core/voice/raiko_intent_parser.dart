@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../config/raiko_backend_config.dart';
-import '../network/plain_errors.dart';
+import 'package:raiko_client/raiko_client.dart';
 import 'voice_models.dart';
 
 class RaikoIntentParser {

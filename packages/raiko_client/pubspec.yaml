@@ -1,0 +1,28 @@
+name: raiko_client
+description: The signed-in RAIKO app that the phone and desktop apps share.
+version: 0.3.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  raiko_ui:
+    path: ../raiko_ui
+  shared_theme:
+    path: ../shared_theme
+  shared_preferences: ^2.3.2
+  device_info_plus: ^11.1.0
+  flutter_secure_storage: ^10.1.0
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

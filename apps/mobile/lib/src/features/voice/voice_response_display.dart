@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:raiko_client/raiko_client.dart';
 import 'package:shared_theme/shared_theme.dart';
 
-import '../../core/network/command_words.dart';
 import '../../core/voice/voice_models.dart';
 
 class VoiceResponseDisplay extends StatelessWidget {

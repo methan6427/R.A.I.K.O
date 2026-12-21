@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:raiko_client/raiko_client.dart';
 import 'package:raiko_ui/raiko_ui.dart';
 import 'package:shared_theme/shared_theme.dart';
 
-import '../../core/network/raiko_ws_client.dart';
 import '../../core/voice/raiko_voice_engine.dart';
 import '../../core/voice/voice_models.dart';
 import 'voice_response_display.dart';

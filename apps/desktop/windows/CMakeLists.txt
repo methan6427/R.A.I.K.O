@@ -53,6 +53,14 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
+# flutter_secure_storage needs <atlstr.h>, which Visual Studio only has when its optional
+# ATL part is installed. Without it, use the small stand-in kept here.
+include(CheckIncludeFileCXX)
+check_include_file_cxx("atlstr.h" RAIKO_HAS_ATL)
+if(NOT RAIKO_HAS_ATL)
+  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/atl_fallback")
+endif()
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)

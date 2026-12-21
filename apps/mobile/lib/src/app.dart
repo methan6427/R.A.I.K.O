@@ -1,45 +1,40 @@
 import 'package:flutter/material.dart';
-import 'package:shared_theme/shared_theme.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:raiko_client/raiko_client.dart';
 
-import 'core/auth/auth_service.dart';
-import 'core/identity/raiko_identity.dart';
-import 'core/settings/raiko_settings_store.dart';
-import 'features/auth/auth_gate.dart';
-import 'features/dashboard/presentation/mobile_dashboard_screen.dart';
+import 'features/voice/voice_button.dart';
 
+/// RAIKO on a phone: the shared app, plus the camera and the voice.
 class RaikoMobileApp extends StatelessWidget {
-  RaikoMobileApp({
+  const RaikoMobileApp({
     super.key,
-    RaikoIdentity? identity,
-    RaikoSettingsStore? settings,
+    required this.identity,
+    required this.settings,
     this.autoStartBackend = true,
-    AuthService? auth,
-  }) : identity = identity ?? RaikoIdentity.fallback,
-       settings = settings ?? RaikoSettingsStore.inMemory(),
-       auth = auth ?? AuthService();
+  });
 
   final RaikoIdentity identity;
   final RaikoSettingsStore settings;
   final bool autoStartBackend;
-  final AuthService auth;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'R.A.I.K.O',
-      theme: buildRaikoTheme(),
-      home: AuthGate(
-        auth: auth,
-        settings: settings,
-        signedIn: (context, signOut) => MobileDashboardScreen(
-          identity: identity,
-          settings: settings,
-          autoStartBackend: autoStartBackend,
-          onSignOut: signOut,
-          auth: auth,
-        ),
-      ),
+    return RaikoApp(
+      identity: identity,
+      settings: settings,
+      autoStartBackend: autoStartBackend,
+      scannerBuilder: _cameraScanner,
+      voiceButton: (client) => VoiceButton(client: client, settings: settings),
+      settingTiles: [VoiceSettingTile(settings: settings)],
     );
   }
+}
+
+Widget _cameraScanner(BuildContext context, ValueChanged<String> onScanned) {
+  return MobileScanner(
+    onDetect: (capture) {
+      final value = capture.barcodes.firstOrNull?.rawValue;
+      if (value != null) onScanned(value);
+    },
+  );
 }

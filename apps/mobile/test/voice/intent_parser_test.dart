@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:raiko_mobile/src/core/config/raiko_backend_config.dart';
+import 'package:raiko_client/raiko_client.dart';
 import 'package:raiko_mobile/src/core/voice/raiko_intent_parser.dart';
 
 void main() {

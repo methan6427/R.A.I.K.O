@@ -5,13 +5,9 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:raiko_client/raiko_client.dart';
 
-import '../network/command_words.dart';
-import '../network/plain_errors.dart';
-import '../network/raiko_backend_models.dart';
-import '../network/raiko_ws_client.dart';
 import '../remote/anydesk_integration.dart';
-import '../settings/raiko_settings_store.dart';
 import 'raiko_intent_parser.dart';
 import 'raiko_speech_to_text.dart';
 import 'raiko_wake_word_detector.dart';

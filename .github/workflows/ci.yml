@@ -39,7 +39,7 @@ env:
   NODE_VERSION: "22"
   # Every Flutter package in the repo, dependencies first. workflows.test.mjs fails
   # when a pubspec.yaml is added and not listed here.
-  FLUTTER_PACKAGES: "packages/shared_theme packages/raiko_ui apps/desktop apps/mobile"
+  FLUTTER_PACKAGES: "packages/shared_theme packages/raiko_ui packages/raiko_client apps/desktop apps/mobile"
 
 jobs:
   check:
@@ -162,6 +162,36 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 3
+
+  # The desktop app, on Windows: its sign-in storage is a native plugin that only builds there.
+  desktop:
+    name: desktop
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.base-sha == '' && 1 || 0 }}
+
+      - if: inputs.base-sha != ''
+        uses: ./.github/actions/merge-into
+        with:
+          base-sha: ${{ inputs.base-sha }}
+          head-sha: ${{ inputs.head-sha }}
+          message: ${{ inputs.message }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build the desktop app
+        working-directory: apps/desktop
+        run: |
+          flutter pub get
+          flutter build windows --release
 
   # The Windows agent is packaged with pkg, which is only trusted on Windows itself.
   agent:
