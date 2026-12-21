@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../config/raiko_backend_config.dart';
 import 'raiko_api_client.dart';
 import 'raiko_backend_models.dart';
+import 'plain_errors.dart';
 
 class RaikoWsClient extends ChangeNotifier {
   RaikoWsClient({
@@ -134,7 +135,8 @@ class RaikoWsClient extends ChangeNotifier {
           }
           _completePendingRegistration(
             StateError(
-              'Connection closed before device registration completed.',
+              'The server closed the connection before the app was '
+              'registered. Try again.',
             ),
           );
           _log('Connection closed');
@@ -147,10 +149,9 @@ class RaikoWsClient extends ChangeNotifier {
           if (!identical(_socket, socket)) {
             return;
           }
-          final message = 'Socket error: $error';
-          _completePendingRegistration(StateError(message));
-          _log(message);
-          lastError = message;
+          _completePendingRegistration(error);
+          _log('Socket error: $error');
+          lastError = plainError(error);
           isConnected = false;
           _socket = null;
           notifyListeners();
@@ -171,10 +172,9 @@ class RaikoWsClient extends ChangeNotifier {
         _log('Connected to $websocketUrl');
       }
     } catch (error) {
-      final message = 'Connection failed: $error';
       _completePendingRegistration(error);
-      _log(message);
-      lastError = message;
+      _log('Connection failed: $error');
+      lastError = plainError(error);
       isConnected = false;
       final socket = _socket;
       _socket = null;
@@ -198,9 +198,8 @@ class RaikoWsClient extends ChangeNotifier {
       _applyOverview(overview);
       _log('Overview loaded from $baseHttpUrl');
     } catch (error) {
-      final message = 'Overview request failed: $error';
-      _log(message);
-      lastError = message;
+      _log('Overview request failed: $error');
+      lastError = plainError(error);
     }
 
     notifyListeners();
@@ -212,9 +211,8 @@ class RaikoWsClient extends ChangeNotifier {
       _synchronizeSelectedAgent();
       _log('Loaded ${devices.length} device(s) from REST');
     } catch (error) {
-      final message = 'Devices request failed: $error';
-      _log(message);
-      lastError = message;
+      _log('Devices request failed: $error');
+      lastError = plainError(error);
     }
 
     notifyListeners();
@@ -226,9 +224,8 @@ class RaikoWsClient extends ChangeNotifier {
       _synchronizeSelectedAgent();
       _log('Loaded ${agents.length} agent(s) from REST');
     } catch (error) {
-      final message = 'Agents request failed: $error';
-      _log(message);
-      lastError = message;
+      _log('Agents request failed: $error');
+      lastError = plainError(error);
     }
 
     notifyListeners();
@@ -239,9 +236,8 @@ class RaikoWsClient extends ChangeNotifier {
       activity = await _apiClient.fetchActivity();
       _log('Loaded ${activity.length} activity event(s) from REST');
     } catch (error) {
-      final message = 'Activity request failed: $error';
-      _log(message);
-      lastError = message;
+      _log('Activity request failed: $error');
+      lastError = plainError(error);
     }
 
     notifyListeners();
@@ -252,9 +248,8 @@ class RaikoWsClient extends ChangeNotifier {
       commands = await _apiClient.fetchCommands();
       _log('Loaded ${commands.length} command record(s) from REST');
     } catch (error) {
-      final message = 'Commands request failed: $error';
-      _log(message);
-      lastError = message;
+      _log('Commands request failed: $error');
+      lastError = plainError(error);
     }
 
     notifyListeners();

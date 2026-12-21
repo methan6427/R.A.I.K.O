@@ -8,6 +8,7 @@ import { registerRoutes } from "./routes.js";
 import { attachWebSocketGateway } from "./websocket-gateway.js";
 import { ModuleContainer } from "./module-container.js";
 import { createGmailMailer, type Mailer } from "../utils/email.js";
+import { installErrorHandlers, tooManyRequests } from "./errors.js";
 
 export async function createApp(
   config: BackendConfig,
@@ -34,7 +35,10 @@ export async function createApp(
     // path must never be limited.
     allowList: (request: FastifyRequest) => request.url === "/health" || request.url.startsWith("/ws"),
     keyGenerator: (request) => request.ip,
+    // Plain words and the wait, as well as the Retry-After header the plugin adds.
+    errorResponseBuilder: (_request, context) => tooManyRequests(context.ttl),
   });
+  installErrorHandlers(app, logger.child("http"));
 
   await database.ensureReady({
     runMigrations: config.runMigrations,

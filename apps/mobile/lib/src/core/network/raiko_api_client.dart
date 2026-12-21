@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../config/raiko_backend_config.dart';
+import 'plain_errors.dart';
 import 'raiko_backend_models.dart';
 
 class RaikoApiClient {
@@ -41,18 +42,21 @@ class RaikoApiClient {
     return _decodeCommands(json['commands']);
   }
 
-Future<Map<String, dynamic>> _getJson(String path) async {
-  final client = HttpClient();
-  try {
-    final request = await client.getUrl(_resolve(path));
-    _applyRequestHeaders(request);
-    final response = await request.close();
-    final result = await _readJson(response, path); // ← await explicitly
-    return result;
-  } finally {
-    client.close(); // ← remove force: true
+  static const _timeout = Duration(seconds: 15);
+
+  /// Throws [RaikoHttpException] for an answer that isn't a success; the
+  /// other failures (no network, too slow) come out as dart:io's own.
+  Future<Map<String, dynamic>> _getJson(String path) async {
+    final client = HttpClient()..connectionTimeout = _timeout;
+    try {
+      final request = await client.getUrl(_resolve(path));
+      _applyRequestHeaders(request);
+      final response = await request.close().timeout(_timeout);
+      return await _readJson(response, path).timeout(_timeout);
+    } finally {
+      client.close();
+    }
   }
-}
 
   Future<Map<String, dynamic>> _readJson(
     HttpClientResponse response,
@@ -60,10 +64,12 @@ Future<Map<String, dynamic>> _getJson(String path) async {
   ) async {
     final responseBody = await response.transform(utf8.decoder).join();
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException(
-        _decodeErrorMessage(responseBody) ??
-            'Request to $path failed with status ${response.statusCode}.',
-        uri: _resolve(path),
+      throw RaikoHttpException(
+        response.statusCode,
+        serverMessage: _decodeErrorMessage(responseBody),
+        retryAfter: parseRetryAfter(
+          response.headers.value(HttpHeaders.retryAfterHeader),
+        ),
       );
     }
 
@@ -111,7 +117,8 @@ Future<Map<String, dynamic>> _getJson(String path) async {
         return json['error'] as String? ?? json['message'] as String?;
       }
     } on FormatException {
-      return responseBody;
+      // Not JSON (a proxy's HTML page, say): nothing worth showing.
+      return null;
     }
 
     return null;

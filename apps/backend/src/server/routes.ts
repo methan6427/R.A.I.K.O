@@ -5,6 +5,8 @@ import type { ModuleContainer } from "./module-container.js";
 import type { PostgresDatabase } from "../database/database.js";
 import { registerAuthRoutes } from "../modules/auth/auth-routes.js";
 import { registerClaimRoutes } from "./claim-routes.js";
+import { registerUserSettingsRoutes } from "./user-settings-routes.js";
+import { NOT_SIGNED_IN } from "./errors.js";
 import { resolvePrincipal, type Principal } from "../modules/auth/principal.js";
 import { verifyJWT } from "../utils/jwt.js";
 import type { Mailer } from "../utils/email.js";
@@ -17,6 +19,7 @@ export async function registerRoutes(
 ): Promise<void> {
   await registerAuthRoutes(app, database, mailer);
   registerClaimRoutes(app, modules, database);
+  registerUserSettingsRoutes(app, modules, database);
   app.get("/health", async () => ({
     status: "ok",
     uptime: process.uptime(),
@@ -306,9 +309,7 @@ export async function ensureAuthorized(
   }
 
   if (!principal) {
-    reply.code(401).send({
-      error: "Unauthorized",
-    });
+    reply.code(401).send({ error: NOT_SIGNED_IN });
   }
   return principal;
 }

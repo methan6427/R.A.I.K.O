@@ -210,6 +210,40 @@
         "name": "a refusal comes back as the server's reason"
       }
     ],
+    "SP04-C07": [
+      {
+        "file": "apps/backend/src/server/per-user.test.ts",
+        "name": "activity is filtered by user"
+      },
+      {
+        "file": "apps/backend/src/server/per-user.test.ts",
+        "name": "each account keeps its own settings"
+      },
+      {
+        "file": "apps/backend/src/server/per-user.test.ts",
+        "name": "limits answer 429 with a retry time"
+      },
+      {
+        "file": "apps/backend/src/server/per-user.test.ts",
+        "name": "failures are answered in plain words, without internals"
+      },
+      {
+        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "name": "the app shows each error in plain words"
+      },
+      {
+        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "name": "a 429 from the server shows how long to wait"
+      },
+      {
+        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "name": "the server's own words are shown, its internals are not"
+      },
+      {
+        "file": "apps/mobile/test/network/plain_errors_test.dart",
+        "name": "sign-in says how long to wait when limited"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

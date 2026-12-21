@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/raiko_backend_config.dart';
+import '../network/plain_errors.dart';
 import 'storage_service.dart';
 
 /// A failure to show the user as it is: [message] is already in plain words.
@@ -27,8 +28,7 @@ class AuthService {
   final http.Client _client;
 
   static const _timeout = Duration(seconds: 15);
-  static const unreachableMessage =
-      "Can't reach the RAIKO server. Check the server address in Settings.";
+  static const unreachableMessage = unreachableServer;
 
   /// Same address as Settings, else the one the build was made with.
   Future<String> _baseUrl() async {
@@ -139,9 +139,8 @@ class AuthService {
     }
 
     if (response.statusCode == 429) {
-      throw const AuthException(
-        'Too many attempts. Wait a few minutes and try again.',
-      );
+      final wait = parseRetryAfter(response.headers['retry-after']);
+      throw AuthException('Too many attempts. ${retryIn(wait)}');
     }
     try {
       final decoded = jsonDecode(response.body);
