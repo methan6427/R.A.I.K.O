@@ -84,6 +84,24 @@
         "name": "running the migrations a second time changes nothing"
       }
     ],
+    "SP04-C02": [
+      {
+        "file": "apps/backend/src/middleware/auth.test.ts",
+        "name": "a password hash verifies, rejects a wrong password, and differs per user"
+      },
+      {
+        "file": "apps/backend/src/middleware/auth.test.ts",
+        "name": "a signed token round-trips; expired, tampered or foreign tokens are refused"
+      },
+      {
+        "file": "apps/backend/src/middleware/auth.test.ts",
+        "name": "the JWT guard refuses missing, malformed and expired tokens"
+      },
+      {
+        "file": "apps/backend/src/middleware/auth.test.ts",
+        "name": "an API key resolves only to its own user, and a revoked key is refused"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

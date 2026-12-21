@@ -9,18 +9,24 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "test": "npm run build && node --test --experimental-test-isolation=none dist/modules/devices/device-registry.test.js dist/modules/commands/commands.module.test.js dist/server/persistence.integration.test.js dist/database/database.test.js dist/database/migrations.test.js",
+    "test": "npm run build && node --test --experimental-test-isolation=none dist/modules/devices/device-registry.test.js dist/modules/commands/commands.module.test.js dist/server/persistence.integration.test.js dist/database/database.test.js dist/database/migrations.test.js dist/middleware/auth.test.js",
     "migrate": "tsx src/database/run-migrations.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^10.3.0",
     "@raiko/shared-types": "file:../../packages/shared_types",
+    "bcryptjs": "^3.0.3",
     "dotenv": "^17.3.1",
     "fastify": "^5.6.1",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^8.0.7",
     "pg": "^8.20.0",
     "ws": "^8.18.3"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/nodemailer": "^8.0.0",
     "@types/node": "^24.6.0",
     "@types/pg": "^8.20.0",
     "@types/ws": "^8.18.1",
