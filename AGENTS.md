@@ -86,7 +86,8 @@ The plan is `docs/sprints/sprints.json`. Sprint N is `SPnn` and ships as version
 ## 6. Secrets and hosting
 
 - Never commit keystores (`*.jks`, `*.keystore`), `key.properties`, `local.properties`, `.env`
-  files, service-account keys, API keys or tokens. `tools/config.json` holds placeholders only.
+  files, service-account keys, API keys or tokens. `tools/config.json` is local
+  and ignored by git.
   Secrets live in GitHub repository secrets.
 - Hosting is free tier only, and never Fly.io.
 - The agent's Windows autostart (scheduled task and Startup shortcut) is off on purpose. Do not

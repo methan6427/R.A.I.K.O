@@ -71,6 +71,18 @@ export function supportedCommands(platform) {
   return [...Object.keys(commandPlans(platform)), 'open_app'];
 }
 
+const VIRTUAL = /^(lo|docker|br-|veth|virbr|vmnet|tun|tap|wg)|vEthernet|VirtualBox|VMware|Loopback|Hyper-V|WSL/i;
+
+/** The address a wake-up packet is sent to: that of the network card in use. */
+export function macAddress(interfaces) {
+  for (const [name, addresses] of Object.entries(interfaces)) {
+    if (VIRTUAL.test(name)) continue;
+    const used = addresses?.find((it) => it.family === 'IPv4' && !it.internal && it.mac !== '00:00:00:00:00:00');
+    if (used) return used.mac.toUpperCase();
+  }
+  return undefined;
+}
+
 /** How long a waited-for command may take before it counts as started. */
 export const WAIT_MS = 5000;
 
@@ -174,40 +186,45 @@ export async function runAction(action, args, { platform, dryRun = false, spawnI
   return { status: 'failed', output: `Could not ${action} this PC. ${reasons.join('; ')}` };
 }
 
+/** Shows the agent's page. A PC without a browser still has the code in the terminal. */
+export async function openInBrowser(url, platform, { spawnImpl = spawn } = {}) {
+  const step =
+    platform === 'windows'
+      ? { cmd: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', url] }
+      : { cmd: platform === 'macos' ? 'open' : 'xdg-open', args: [url] };
+  return (await runStep(step, { spawnImpl, waitMs: WAIT_MS })).ok;
+}
+
 /**
  * A connection error in plain words, with what to change. The raw text from
  * Node or OpenSSL ("ssl3_get_record:wrong version number") says nothing useful.
  */
-export function explainConnectionError(error, backendWsUrl) {
-  const text = String(error?.message ?? error);
-  const code = error?.code ?? '';
-  let url;
-  try {
-    url = new URL(backendWsUrl);
-  } catch {
-    return `The backend URL "${backendWsUrl}" isn't a valid address. Use ws://<pc-ip>:8080/ws.`;
-  }
-  const where = `${url.hostname}:${url.port || (url.protocol === 'wss:' ? 443 : 80)}`;
-  if (url.protocol === 'wss:' && /wrong version number|packet length too long/i.test(text)) {
-    return `The server at ${where} doesn't use TLS. Change "wss://" to "ws://" in backendWsUrl.`;
-  }
-  if (url.protocol === 'ws:' && /Unexpected server response: 40[03]|socket hang up/i.test(text) && url.port === '443') {
-    return `The server at ${where} expects TLS. Change "ws://" to "wss://" in backendWsUrl.`;
+export function explainConnectionError(error, origin) {
+  // fetch says only "fetch failed"; the reason is in its cause.
+  const text = [error?.message ?? error, error?.cause?.message].filter(Boolean).join(' ');
+  const code = error?.code ?? error?.cause?.code ?? '';
+  const url = new URL(origin);
+  const secure = url.protocol === 'https:';
+  const where = `${url.hostname}:${url.port || (secure ? 443 : 80)}`;
+  if (secure && /wrong version number|packet length too long/i.test(text)) {
+    return `The server at ${where} doesn't use https. Its address should start with http://.`;
   }
   if (code === 'ECONNREFUSED' || /ECONNREFUSED/.test(text)) {
-    return `Nothing is listening at ${where}. Check the backend is running and the port is right.`;
+    return `The RAIKO server at ${where} isn't running.`;
   }
   if (['ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code) || /ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/.test(text)) {
-    return `Can't reach ${where}. Check both PCs are on the same network and the backend PC's firewall allows port ${url.port || 80}.`;
+    return secure
+      ? `Can't reach the RAIKO server (${where}). Check this PC's internet connection.`
+      : `Can't reach the RAIKO server at ${where}. Check both PCs are on the same network and its firewall lets RAIKO through.`;
   }
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || /ENOTFOUND|EAI_AGAIN/.test(text)) {
-    return `The name ${url.hostname} doesn't resolve. Use the backend PC's IP address.`;
+    return `Can't find ${url.hostname}. Check this PC's internet connection.`;
   }
   if (/Unexpected server response: 401/.test(text)) {
-    return 'The backend refused the auth token. Check authToken in the config.';
+    return 'The server no longer knows this PC.';
   }
   if (/Unexpected server response: 404/.test(text)) {
-    return `The server at ${where} has no ${url.pathname}. The URL should end in /ws.`;
+    return `The server at ${where} isn't a RAIKO server.`;
   }
   return text;
 }

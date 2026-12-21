@@ -153,9 +153,8 @@ packages/
   shared_types/    Shared TypeScript contracts (used by backend + agent)
 
 tools/
-  standalone-agent.mjs    Single-file agent for any Windows PC (no monorepo needed)
-  build.mjs               esbuild + pkg bundler -> tools/dist/raiko-agent.exe
-  config.example.json     Template for the agent's runtime config
+  standalone-agent.mjs    The agent for Windows and Linux PCs (no monorepo needed)
+  build.mjs               esbuild + pkg bundler -> tools/dist/ (Windows and Linux)
   package.json            Bundling toolchain (ws, esbuild, @yao-pkg/pkg)
 
 docs/
@@ -355,27 +354,29 @@ stateDiagram-v2
     end note
 ```
 
-## Standalone Windows Agent
+## Standalone Agent (Windows and Linux)
 
 A self-contained agent lives in `tools/`. Two ways to run it:
 
-**A. As a Node script** (any PC with Node 18+):
+**A. As a Node script** (a PC with Node 22):
 ```bash
 cd tools
 npm install
-# put a config.json next to standalone-agent.mjs (see config.example.json)
 npm start
 ```
 
-**B. As a single `.exe`** (no Node install on the target PC):
+**B. As a single file** (no Node needed on the target PC):
 ```bash
 cd tools
 npm install
-npm run bundle           # produces dist/raiko-agent.exe (~43 MB)
+RAIKO_SERVER_URL=https://raiko.<your-domain> npm run bundle         # dist/raiko-agent.exe
+RAIKO_SERVER_URL=https://raiko.<your-domain> npm run bundle:linux   # dist/raiko-agent-linux
 ```
-Drop `raiko-agent.exe` and a filled-out `config.json` in the same folder on the
-target Windows machine and double-click. The agent reads the config beside the
-binary, opens a WebSocket to the backend, and registers itself.
+`RAIKO_SERVER_URL` is built into the file, so the person who runs it fills in nothing.
+
+**Adding a PC:** start the agent. Its page opens in the browser with a QR code. In the
+RAIKO app, sign in, tap Add a PC and scan it. The agent gets its own secret from the
+server on the first start and keeps it encrypted; removing the PC in the app ends it.
 
 **Supported commands:**
 - `shutdown` — Power down the PC
@@ -472,13 +473,12 @@ Backend (set in Coolify env tab or `apps/backend/.env`):
 - `RAIKO_HOST` / `RAIKO_PORT` — defaults `0.0.0.0` / `8080`
 - `RAIKO_RUN_MIGRATIONS` — `true` to auto-migrate on boot
 
-Agent (in `config.json` next to the exe, or via env):
-- `backendWsUrl` / `RAIKO_BACKEND_WS_URL`
-- `authToken` / `RAIKO_AUTH_TOKEN`
-- `agentId`, `agentName`, `dryRun`, `heartbeatMs`, `reconnectMs` (optional)
+Agent: nothing is required. For development only:
+- `RAIKO_SERVER_URL` — another server, such as `http://192.168.1.20:8080`
+- `RAIKO_PC_NAME` — the name shown in the app
+- `RAIKO_DRY_RUN` — `true` answers commands without running them
 
-Examples live at `apps/backend/.env.example`,
-`apps/agent-windows/.env.example`, and `tools/config.example.json`.
+An example lives at `apps/backend/.env.example`.
 
 
 ## Documentation

@@ -27,27 +27,17 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Main executable
 Source: "dist\raiko-agent.exe"; DestDir: "{app}"; Flags: ignoreversion
 
-; Config template
-Source: "config.example.json"; DestDir: "{app}"; DestName: "config.json"; Flags: onlyifdoesntexist
-
-; Setup scripts
-Source: "setup-gui.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
-
 ; README
-Source: "README-AGENT.txt"; DestDir: "{app}"; Flags: isreadme ignoreversion
+Source: "README-AGENT.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\R.A.I.K.O Agent Setup"; Filename: "powershell"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\setup-gui.ps1"""; IconFilename: "{app}\raiko-agent.exe"
-Name: "{group}\Run Agent"; Filename: "{app}\raiko-agent.exe"; IconFilename: "{app}\raiko-agent.exe"
-Name: "{group}\Edit Config"; Filename: "notepad.exe"; Parameters: "{app}\config.json"
+Name: "{group}\R.A.I.K.O"; Filename: "{app}\raiko-agent.exe"
 Name: "{group}\Uninstall"; Filename: "{uninstallexe}"
-Name: "{commondesktop}\R.A.I.K.O Agent Setup"; Filename: "powershell"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\setup-gui.ps1"""; IconFilename: "{app}\raiko-agent.exe"; Tasks: desktopicon
+Name: "{commondesktop}\R.A.I.K.O"; Filename: "{app}\raiko-agent.exe"; Tasks: desktopicon
 
 [Run]
-; Show setup GUI after install
-Filename: "powershell"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\setup-gui.ps1"""; Description: "Run setup wizard now"; Flags: postinstall nowait
+; The agent opens its own page, where the PC is added to the phone
+Filename: "{app}\raiko-agent.exe"; Description: "Start R.A.I.K.O and add this PC to your phone"; Flags: postinstall nowait
 
 [UninstallDelete]
-Type: files; Name: "{app}\config.json"
 Type: dirifempty; Name: "{app}"

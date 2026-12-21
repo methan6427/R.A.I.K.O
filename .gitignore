@@ -26,6 +26,8 @@ pubspec.lock
 # Bundled agent artefacts
 tools/dist/
 tools/node_modules/
+tools/config.json
+tools/config.example.json
 
 # General OS/editor noise
 .DS_Store

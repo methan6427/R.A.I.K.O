@@ -7,6 +7,8 @@ import WebSocket from 'ws';
 /** The server closed us because the same agent connected again somewhere else. */
 const SUPERSEDED = 'superseded';
 const SUPERSEDED_WAIT_MS = 60_000;
+/** The close code for a PC that was taken off its account. */
+const REMOVED = 4001;
 
 /**
  * How long to wait before try number `attempt` (0 is the first): 1, 2, 4 ... 30 seconds,
@@ -25,6 +27,10 @@ export function reconnectDelay(attempt, { minMs = 1_000, maxMs = 30_000, random 
  * @param {(action: string, args: unknown) => Promise<{ status: string, output: string }>} options.run
  * @param {ReturnType<typeof import('./command-journal.mjs').openJournal>} options.journal
  * @param {() => void} [options.onRegistered]
+ * @param {(owned: boolean) => void} [options.onStatus]  whether this PC is on an account; can change later
+ * @param {(why: 'removed' | 'unauthorized') => void} [options.onRefused]  the server won't have
+ *   this PC under this secret. The connection stops, and the caller decides what next.
+ * @param {(problem: string) => void} [options.onOffline]
  */
 export function createAgentConnection({
   url,
@@ -33,6 +39,9 @@ export function createAgentConnection({
   run,
   journal,
   onRegistered = () => {},
+  onStatus = () => {},
+  onRefused,
+  onOffline = () => {},
   explainError = (error) => error.message,
   log = console,
   heartbeatMs = 15_000,
@@ -50,6 +59,8 @@ export function createAgentConnection({
     let registered = false;
     let beat = null;
     let lastHeard = Date.now();
+    let problem = 'The connection to the server was lost.';
+    let unauthorized = false;
 
     current.on('open', () => {
       lastHeard = Date.now();
@@ -89,6 +100,8 @@ export function createAgentConnection({
         onRegistered();
       } else if (type === 'error') {
         log.error(`[RAIKO] Server error: ${payload.message}`);
+      } else if (type === 'agent.status') {
+        onStatus(payload.owned === true);
       } else if (type === 'command.dispatch') {
         void handleCommand(payload);
       } else if (type === 'command.result.saved') {
@@ -99,6 +112,12 @@ export function createAgentConnection({
     current.on('close', (code, reason) => {
       clearInterval(beat);
       if (stopped) return;
+      if (onRefused && (unauthorized || code === REMOVED)) {
+        stopped = true;
+        onRefused(unauthorized ? 'unauthorized' : 'removed');
+        return;
+      }
+      onOffline(problem);
       const superseded = reason.toString() === SUPERSEDED;
       const waitMs = superseded ? SUPERSEDED_WAIT_MS : delay(attempt++);
       const why = superseded ? 'This PC connected a second time' : `Disconnected (${code})`;
@@ -107,7 +126,11 @@ export function createAgentConnection({
     });
 
     // A close always follows, and that is what tries again.
-    current.on('error', (error) => log.error(`[RAIKO] Connection error: ${explainError(error)}`));
+    current.on('error', (error) => {
+      unauthorized = /Unexpected server response: 401/.test(error.message);
+      problem = explainError(error);
+      log.error(`[RAIKO] Connection error: ${problem}`);
+    });
   }
 
   function send(type, payload) {

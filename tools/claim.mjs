@@ -1,44 +1,48 @@
-// Claiming this PC from the phone: ask the backend for a one-time code and
-// show it as a QR code. The QR carries only that code, never the agent token.
+// What the agent asks the server for: a secret of its own the first time it runs, then a
+// one-time code that puts this PC on the account of whoever scans it. The QR code carries
+// only that code, never the secret.
 
-/** ws://host:8080/ws -> http://host:8080/api/agents/<id>/claim-code */
-export function claimCodeUrl(backendWsUrl, agentId) {
-  const url = new URL(backendWsUrl);
-  url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
-  url.pathname = `/api/agents/${encodeURIComponent(agentId)}/claim-code`;
-  url.search = '';
-  url.hash = '';
-  return url.toString();
+/** The server answered, and said no. */
+export class ServerRefused extends Error {
+  constructor(status, reason, retryAfterSeconds) {
+    super(reason);
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/** First run: resolves to { agentId, credential }. */
+export function enroll({ origin, name, platform, fetchImpl }) {
+  return post(`${origin}/api/agents/enroll`, { body: { name, platform }, fetchImpl });
+}
+
+/**
+ * A fresh code; the previous one stops working. Resolves to { owned: false, code, expiresAt },
+ * or to { owned: true } once this PC is on an account.
+ */
+export function requestClaimCode({ origin, credential, fetchImpl }) {
+  return post(`${origin}/api/agents/claim-code`, { credential, fetchImpl });
+}
+
+async function post(url, { body = {}, credential, fetchImpl = fetch }) {
+  const response = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(credential ? { authorization: `Bearer ${credential}` } : {}),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const answer = await response.json().catch(() => null);
+  if (!response.ok || !answer) {
+    const reason = answer?.error ?? answer?.message ?? `The server answered ${response.status}.`;
+    throw new ServerRefused(response.status, reason, answer?.retryAfterSeconds);
+  }
+  return answer;
 }
 
 /** What the phone's scanner reads. */
 export function claimQrPayload(code) {
   return `raiko://claim?code=${encodeURIComponent(code)}`;
-}
-
-/**
- * Asks the backend for a fresh code; the previous one stops working.
- * Resolves to { code, expiresAt, owned } or throws with a plain reason.
- */
-export async function requestClaimCode({ backendWsUrl, token, agentId, fetchImpl = fetch }) {
-  const response = await fetchImpl(claimCodeUrl(backendWsUrl, agentId), {
-    method: 'POST',
-    headers: token ? { 'x-raiko-token': token } : {},
-  });
-  if (response.status !== 201) {
-    let reason = `HTTP ${response.status}`;
-    try {
-      const body = await response.json();
-      if (body?.message) reason = body.message;
-    } catch {
-      // Not JSON; keep the status.
-    }
-    throw new Error(`Could not get a claim code: ${reason}`);
-  }
-  return response.json();
-}
-
-/** Minutes left, rounded up, for "expires in N minutes". */
-export function minutesLeft(expiresAt, now = Date.now()) {
-  return Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60000));
 }

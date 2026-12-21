@@ -16,6 +16,6 @@
     "versions": "node scripts/versions.mjs set",
     "versions:check": "node scripts/versions.mjs",
     "dev:backend": "npm run dev --workspace @raiko/backend",
-    "dev:agent": "npm run dev --workspace @raiko/agent-windows"
+    "dev:agent": "node tools/standalone-agent.mjs"
   }
 }

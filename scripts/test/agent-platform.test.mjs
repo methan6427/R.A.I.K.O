@@ -131,21 +131,24 @@ describe('[SP05-C06] the agent on Linux', () => {
     assert.equal(mac.output, "This agent can't lock a macos PC yet.");
   });
 
-  it('[SP05-C06] connection errors say what to change, such as wss:// against a plain server', () => {
+  it('[SP05-C06] connection errors say what to change, such as https against a plain server', () => {
     const tls = new Error(
       'write EPROTO 10010000:error:0A00010B:SSL routines:ssl3_get_record:wrong version number',
     );
     assert.equal(
-      explainConnectionError(tls, 'wss://192.168.1.121:8080/ws'),
-      'The server at 192.168.1.121:8080 doesn\'t use TLS. Change "wss://" to "ws://" in backendWsUrl.',
+      explainConnectionError(tls, 'https://192.168.1.121:8080'),
+      "The server at 192.168.1.121:8080 doesn't use https. Its address should start with http://.",
     );
     const badCert = new Error('write EPROTO 1:error:0A000410:SSL routines:sslv3 alert handshake failure');
-    assert.doesNotMatch(explainConnectionError(badCert, 'wss://raiko.example.com/ws'), /doesn't use TLS/);
+    assert.doesNotMatch(explainConnectionError(badCert, 'https://raiko.example.com'), /doesn't use https/);
     const refused = Object.assign(new Error('connect ECONNREFUSED 192.168.1.121:8080'), { code: 'ECONNREFUSED' });
-    assert.match(explainConnectionError(refused, 'ws://192.168.1.121:8080/ws'), /Nothing is listening at 192\.168\.1\.121:8080/);
+    assert.match(explainConnectionError(refused, 'http://192.168.1.121:8080'), /192\.168\.1\.121:8080 isn't running/);
     const timeout = Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
-    assert.match(explainConnectionError(timeout, 'ws://192.168.1.121:8080/ws'), /firewall allows port 8080/);
-    assert.match(explainConnectionError(new Error('x'), 'not a url'), /isn't a valid address/);
+    assert.match(explainConnectionError(timeout, 'http://192.168.1.121:8080'), /same network/);
+    assert.match(explainConnectionError(timeout, 'https://raiko.example.com'), /internet connection/);
+    // fetch hides the reason in its cause.
+    const fetchFailed = Object.assign(new TypeError('fetch failed'), { cause: refused });
+    assert.match(explainConnectionError(fetchFailed, 'http://192.168.1.121:8080'), /isn't running/);
   });
 
   it('[SP05-C06] builds a linux-x64 binary, from Linux or across from Windows', () => {

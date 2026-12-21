@@ -191,11 +191,7 @@
       },
       {
         "file": "scripts/test/agent-claim.test.mjs",
-        "name": "asks the backend that its WebSocket URL points at"
-      },
-      {
-        "file": "scripts/test/agent-claim.test.mjs",
-        "name": "the QR code carries the one-time code and never the token"
+        "name": "the QR code carries the one-time code and nothing else"
       },
       {
         "file": "scripts/test/agent-claim.test.mjs",
@@ -278,6 +274,60 @@
       {
         "file": "apps/backend/src/server/ownership.test.ts",
         "name": "a phone cannot take a PC's ID or another account's phone"
+      }
+    ],
+    "SP04-C10": [
+      {
+        "file": "scripts/test/agent-claim.test.mjs",
+        "name": "one server address is enough, and the internet needs https"
+      },
+      {
+        "file": "scripts/test/agent-claim.test.mjs",
+        "name": "a new PC enrolls with only its name, and asks for a code with its own secret"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "first start: enrolls, shows a code, and says when the PC is on an account"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "later starts use the saved secret, and a PC on an account shows no code"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "the code on screen is renewed before it ends"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "a PC its owner removes can be added again, connected or not"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "an outage never costs the PC its secret"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "is encrypted in the file, and a copy of the file is useless on another PC"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "a failure that may pass is an error, not a lost secret"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "a damaged file means adding the PC again, not a crash"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "Windows encrypts it for this Windows account"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "answers only with its key, and only as 127.0.0.1"
+      },
+      {
+        "file": "scripts/test/agent-setup.test.mjs",
+        "name": "the wake-up address is that of a real network card"
       }
     ],
     "SP05-C01": [
@@ -415,7 +465,7 @@
       },
       {
         "file": "scripts/test/agent-platform.test.mjs",
-        "name": "connection errors say what to change, such as wss:// against a plain server"
+        "name": "connection errors say what to change, such as https against a plain server"
       },
       {
         "file": "scripts/test/agent-platform.test.mjs",

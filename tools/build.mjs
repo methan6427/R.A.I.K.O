@@ -4,6 +4,9 @@
 //   npm install
 //   npm run bundle          -> dist/raiko-agent.exe     (Windows)
 //   npm run bundle:linux    -> dist/raiko-agent-linux   (Linux x64)
+//
+// RAIKO_SERVER_URL is the server the agent will use, so nobody has to type it:
+//   RAIKO_SERVER_URL=https://raiko.example.com npm run bundle
 
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, rmSync } from 'node:fs';
@@ -12,12 +15,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { TARGETS, pkgArgs, targetFromArgs } from './agent-targets.mjs';
+import { serverAddress } from './server-address.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = join(HERE, 'dist');
 const BUNDLE = join(DIST, 'agent.cjs');
 const TARGET = targetFromArgs(process.argv.slice(2));
 const EXE = join(DIST, TARGETS[TARGET].file);
+const SERVER = process.env.RAIKO_SERVER_URL ? serverAddress(process.env.RAIKO_SERVER_URL).origin : '';
+console.log(SERVER ? `[build] Server: ${SERVER}` : '[build] No RAIKO_SERVER_URL: this build only looks for a server on its own PC.');
 
 // Only this target's files: building one keeps the other binary.
 mkdirSync(DIST, { recursive: true });
@@ -32,6 +38,7 @@ await build({
   target: 'node20',
   format: 'cjs',
   outfile: BUNDLE,
+  define: { 'process.env.RAIKO_BUILT_IN_SERVER': JSON.stringify(SERVER) },
   banner: { js: '/* R.A.I.K.O Standalone Agent (bundled) */' },
   // import.meta.url is unreachable when process.pkg is set (the only case
   // we run as CJS), so the warning is dead-code noise.
@@ -47,4 +54,4 @@ console.log(`[build] Producing the ${TARGET} binary with pkg ->`, EXE);
 execFileSync(process.execPath, [pkgEntry, ...pkgArgs(TARGET, BUNDLE, EXE)], { stdio: 'inherit' });
 if (TARGET === 'linux') chmodSync(EXE, 0o755);
 
-console.log('[build] Done. Drop config.json next to the binary and run it.');
+console.log('[build] Done. Start it and scan the code it shows.');

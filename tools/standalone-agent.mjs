@@ -1,183 +1,159 @@
 #!/usr/bin/env node
 /**
- * R.A.I.K.O Standalone Agent, for Windows and Linux
+ * R.A.I.K.O Agent, for Windows and Linux
  *
- * Run from source with Node.js 18+:  npm install && node standalone-agent.mjs
- * Or use the bundled binary: raiko-agent.exe (Windows), raiko-agent-linux (Linux).
+ * Start it and scan the code it shows; there is nothing to fill in. The server address is
+ * built in, and the PC gets a secret of its own that is kept encrypted.
  *
- * Configuration sources (highest precedence first):
- *   1. Environment variables (RAIKO_BACKEND_WS_URL, RAIKO_AUTH_TOKEN, etc.)
- *   2. config.json: on Windows %APPDATA%\R.A.I.K.O\config.json, on Linux
- *      ~/.config/raiko/config.json, else the one next to the binary or script
- *   3. Built-in defaults
+ *   --background   don't open the page in the browser (used when it starts with the PC)
+ *
+ * For people who run their own server, or for testing: RAIKO_SERVER_URL, RAIKO_PC_NAME and
+ * RAIKO_DRY_RUN, or "serverUrl", "name" and "dryRun" in config.json (on Windows
+ * %APPDATA%\R.A.I.K.O\config.json, on Linux ~/.config/raiko/config.json).
  */
 
-import { readFileSync } from 'node:fs';
-import { homedir, hostname, uptime } from 'node:os';
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, hostname, networkInterfaces, uptime } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import qrcode from 'qrcode-terminal';
-import { createAgentConnection } from './agent-connection.mjs';
+import { createAgent } from './agent.mjs';
+import { startAgentPage } from './agent-page.mjs';
 import { openJournal } from './command-journal.mjs';
-import { claimQrPayload, minutesLeft, requestClaimCode } from './claim.mjs';
+import { claimQrPayload } from './claim.mjs';
+import { openSecrets, secretBox } from './pc-secrets.mjs';
+import { qrSvg } from './qr.mjs';
+import { serverAddress } from './server-address.mjs';
 import {
   agentPlatform,
   configCandidates,
   explainConnectionError,
+  macAddress,
+  openInBrowser,
   runAction,
   supportedCommands,
 } from './agent-platform.mjs';
 
-// ─── Configuration ───────────────────────────────────────────────────────────
-
-// When bundled via pkg, `import.meta.url` points inside the virtual snapshot
-// rather than to the exe on disk. Use `process.execPath` so config.json can
-// live next to the binary.
-const SCRIPT_DIR = process.pkg
-  ? dirname(process.execPath)
-  : dirname(fileURLToPath(import.meta.url));
+/** build.mjs writes the address in here; run from source, the agent uses a server on this PC. */
+const BUILT_IN_SERVER = process.env.RAIKO_BUILT_IN_SERVER || 'http://127.0.0.1:8080';
 
 const PLATFORM = agentPlatform();
+const BACKGROUND = process.argv.includes('--background');
 
-// The per-user config first (the Windows installer writes it), then next to exe/script.
-const candidates = configCandidates({
+// When bundled via pkg, `import.meta.url` points inside the virtual snapshot
+// rather than to the exe on disk.
+const SCRIPT_DIR = process.pkg ? dirname(process.execPath) : dirname(fileURLToPath(import.meta.url));
+const configFiles = configCandidates({
   platform: PLATFORM,
   env: process.env,
   home: homedir(),
   scriptDir: SCRIPT_DIR,
 });
+const DATA_DIR = dirname(configFiles[0]);
+const PAGE_FILE = join(DATA_DIR, 'page.json');
 
-function getConfigPath() {
-  for (const candidate of candidates.slice(0, -1)) {
+function loadConfig() {
+  for (const file of configFiles) {
     try {
-      readFileSync(candidate, 'utf8');
-      return candidate;
-    } catch {
-      // Try the next place.
+      // Notepad and PowerShell put a byte order mark in front, which JSON.parse refuses.
+      const config = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+      if (typeof config === 'object' && config !== null) return config;
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn(`[RAIKO] Ignoring ${file}: ${error.message}`);
     }
   }
-  return candidates[candidates.length - 1];
+  return {};
 }
 
-const CONFIG_PATH = getConfigPath();
-
-function loadConfigFile() {
+/** Starting it twice shows the page of the one that runs, instead of two fighting over the PC. */
+async function runningPage() {
   try {
-    const raw = readFileSync(CONFIG_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return typeof parsed === 'object' && parsed !== null ? parsed : {};
-  } catch (err) {
-    if (err.code === 'ENOENT') return {};
-    console.warn(`[RAIKO] Ignoring config.json (${err.message})`);
-    return {};
+    const { url } = JSON.parse(readFileSync(PAGE_FILE, 'utf8'));
+    const { origin } = new URL(url);
+    if (!origin.startsWith('http://127.0.0.1:')) return null;
+    const answer = await fetch(`${url}state`, { signal: AbortSignal.timeout(2_000) });
+    return answer.ok ? url : null;
+  } catch {
+    return null;
   }
 }
 
-const fileConfig = loadConfigFile();
-
-function pick(envKey, fileKey, fallback) {
-  const envValue = process.env[envKey];
-  if (envValue !== undefined && envValue !== '') return envValue;
-  const fileValue = fileConfig[fileKey];
-  if (fileValue !== undefined && fileValue !== null && fileValue !== '') {
-    return String(fileValue);
+async function main() {
+  const already = await runningPage();
+  if (already) {
+    console.log('[RAIKO] Already running on this PC.');
+    if (!BACKGROUND) await openInBrowser(already, PLATFORM);
+    return;
   }
-  return fallback;
-}
 
-const BACKEND_WS_URL = pick('RAIKO_BACKEND_WS_URL', 'backendWsUrl', 'ws://CHANGE_ME:8080/ws');
-const AUTH_TOKEN     = pick('RAIKO_AUTH_TOKEN', 'authToken', 'raiko-dev');
-const AGENT_ID       = pick('RAIKO_AGENT_ID', 'agentId', `agent-${hostname().toLowerCase()}`);
-const AGENT_NAME     = pick('RAIKO_AGENT_NAME', 'agentName', `RAIKO Agent (${hostname()})`);
-const DRY_RUN        = pick('RAIKO_DRY_RUN', 'dryRun', 'false').toLowerCase() === 'true';
-const HEARTBEAT_MS   = Number(pick('RAIKO_HEARTBEAT_MS', 'heartbeatMs', '15000'));
+  const config = loadConfig();
+  if (config.authToken || config.backendWsUrl) {
+    console.log('[RAIKO] The address and token in config.json are from an older version and not used any more.');
+  }
+  const server = serverAddress(process.env.RAIKO_SERVER_URL || config.serverUrl || BUILT_IN_SERVER);
+  const name = String(process.env.RAIKO_PC_NAME || config.name || hostname()).slice(0, 60);
+  const dryRun = String(process.env.RAIKO_DRY_RUN || config.dryRun || '') === 'true';
 
-// ─── Claim by QR code ────────────────────────────────────────────────────────
-// After the first registration the agent asks the backend for a one-time code
-// and shows it as a QR code; the phone scans it to add this PC to its account.
-// An already-claimed PC shows no code unless started with --claim.
+  let state = { phase: 'connecting' };
+  const warn = (message) => console.warn(`[RAIKO] ${message}`);
 
-const FORCE_CLAIM = process.argv.includes('--claim') || process.env.RAIKO_CLAIM === '1';
-let claimOffered = false;
+  const agent = createAgent({
+    server,
+    secrets: openSecrets(join(DATA_DIR, 'pc.json'), { box: secretBox(PLATFORM), warn }),
+    registration: {
+      name,
+      platform: PLATFORM,
+      supportedCommands: supportedCommands(PLATFORM),
+      macAddress: macAddress(networkInterfaces()),
+    },
+    run: (action, args) => runAction(action, args, { platform: PLATFORM, dryRun }),
+    journal: openJournal(join(DATA_DIR, 'commands.json'), { bootedAt: Date.now() - uptime() * 1000, warn }),
+    explainError: (error) => explainConnectionError(error, server.origin),
+    onState: (next) => {
+      if (next.phase === 'add') {
+        state = { ...next, qr: qrSvg(claimQrPayload(next.code)) };
+        printCode(next.code);
+      } else {
+        if (next.phase === 'ready' && state.phase !== 'ready') {
+          console.log('[RAIKO] This PC is on an account and ready to be controlled from the phone.');
+        }
+        state = next;
+      }
+    },
+  });
 
-async function offerClaimCode() {
-  claimOffered = true;
+  function quit() {
+    agent.stop();
+    rmSync(PAGE_FILE, { force: true });
+    // Give the page its answer first.
+    setTimeout(() => process.exit(0), 200);
+  }
+  process.on('SIGINT', quit);
+  process.on('SIGTERM', quit);
+
+  console.log(`\n  RAIKO on ${name}\n  Server: ${server.origin}${dryRun ? '\n  Dry run: commands are only shown, not carried out' : ''}\n`);
+
+  // The agent works without its page, so a problem with it must not stop the PC's control.
   try {
-    const { code, expiresAt, owned } = await requestClaimCode({
-      backendWsUrl: BACKEND_WS_URL,
-      token: AUTH_TOKEN,
-      agentId: AGENT_ID,
-    });
-    if (owned && !FORCE_CLAIM) {
-      console.log('[RAIKO] This PC is on an account. Start with --claim to move it to another one.');
-      return;
-    }
-    console.log('\n  Add this PC in the RAIKO app: Devices > Add a PC, then scan:\n');
-    qrcode.generate(claimQrPayload(code), { small: true });
-    console.log(`\n  Or type the code: ${code}`);
-    console.log(`  It works once and expires in ${minutesLeft(expiresAt)} minutes.\n`);
+    const page = await startAgentPage({ getState: () => ({ name, ...state }), actions: { quit } });
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(PAGE_FILE, JSON.stringify({ url: page.url }), { mode: 0o600 });
+    if (!BACKGROUND) await openInBrowser(page.url, PLATFORM);
   } catch (error) {
-    claimOffered = false; // try again after the next reconnect
-    console.error(`[RAIKO] ${error.message}`);
+    warn(`Could not open the RAIKO page: ${error.message}`);
   }
+
+  await agent.start();
 }
 
-// ─── Connection ──────────────────────────────────────────────────────────────
+function printCode(code) {
+  console.log('\n  Open RAIKO on your phone, sign in, tap Add a PC and scan:\n');
+  qrcode.generate(claimQrPayload(code), { small: true });
+  console.log(`\n  Or type this code: ${code}\n`);
+}
 
-const connection = createAgentConnection({
-  url: BACKEND_WS_URL,
-  headers: () => (AUTH_TOKEN ? { 'x-raiko-token': AUTH_TOKEN } : {}),
-  registration: {
-    agentId: AGENT_ID,
-    name: AGENT_NAME,
-    platform: PLATFORM,
-    supportedCommands: supportedCommands(PLATFORM),
-  },
-  run: (action, args) => runAction(action, args, { platform: PLATFORM, dryRun: DRY_RUN }),
-  journal: openJournal(join(dirname(candidates[0]), 'commands.json'), {
-    bootedAt: Date.now() - uptime() * 1000,
-    warn: (message) => console.warn(`[RAIKO] ${message}`),
-  }),
-  onRegistered: () => {
-    if (!claimOffered) void offerClaimCode();
-  },
-  explainError: (error) => explainConnectionError(error, BACKEND_WS_URL),
-  heartbeatMs: HEARTBEAT_MS,
+main().catch((error) => {
+  console.error(`[RAIKO] ${error.message}`);
+  process.exitCode = 1;
 });
-
-// ─── Start ───────────────────────────────────────────────────────────────────
-
-console.log('');
-console.log('  +=======================================+');
-console.log('  |     R.A.I.K.O  Standalone Agent       |');
-console.log('  +=======================================+');
-console.log('');
-console.log(`  Agent ID : ${AGENT_ID}`);
-console.log(`  Name     : ${AGENT_NAME}`);
-console.log(`  Backend  : ${BACKEND_WS_URL}`);
-console.log(`  Platform : ${PLATFORM}`);
-console.log(`  Config   : ${CONFIG_PATH}`);
-console.log(`  Dry Run  : ${DRY_RUN}`);
-console.log('');
-
-if (BACKEND_WS_URL.includes('CHANGE_ME')) {
-  console.error('  ERROR: Set RAIKO_BACKEND_WS_URL to your backend IP.');
-  console.error('');
-  console.error('  On Windows (cmd):');
-  console.error('    set RAIKO_BACKEND_WS_URL=ws://192.168.1.XXX:8080/ws');
-  console.error('    node standalone-agent.mjs');
-  console.error('');
-  console.error('  On Windows (PowerShell):');
-  console.error('    $env:RAIKO_BACKEND_WS_URL="ws://192.168.1.XXX:8080/ws"');
-  console.error('    node standalone-agent.mjs');
-  console.error('');
-  console.error('  On Linux:');
-  console.error('    RAIKO_BACKEND_WS_URL=ws://192.168.1.XXX:8080/ws ./raiko-agent-linux');
-  console.error('');
-  console.error(`  Or put "backendWsUrl" in ${CONFIG_PATH}`);
-  console.error('');
-  process.exit(1);
-}
-
-console.log(`[RAIKO] Connecting to ${BACKEND_WS_URL} ...`);
-connection.start();
