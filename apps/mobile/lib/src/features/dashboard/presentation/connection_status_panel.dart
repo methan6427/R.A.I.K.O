@@ -42,13 +42,13 @@ class _ConnectionStatusPanelState extends State<ConnectionStatusPanel> {
     final statusColor = isConnected
         ? RaikoColors.success
         : isConnecting
-            ? RaikoColors.warning
-            : RaikoColors.danger;
+        ? RaikoColors.warning
+        : RaikoColors.danger;
     final statusText = isConnected
         ? 'Connected'
         : isConnecting
-            ? 'Connecting...'
-            : 'Disconnected';
+        ? 'Connecting...'
+        : 'Disconnected';
 
     return RaikoCard(
       child: Column(
@@ -72,16 +72,16 @@ class _ConnectionStatusPanelState extends State<ConnectionStatusPanel> {
                     Text(
                       statusText,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: statusColor,
-                          ),
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'WebSocket: ${widget.client.websocketUrl}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: RaikoColors.textMuted,
-                          ),
+                        color: RaikoColors.textMuted,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -111,7 +111,9 @@ class _ConnectionStatusPanelState extends State<ConnectionStatusPanel> {
               decoration: BoxDecoration(
                 color: RaikoColors.danger.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: RaikoColors.danger.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: RaikoColors.danger.withValues(alpha: 0.3),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,16 +121,16 @@ class _ConnectionStatusPanelState extends State<ConnectionStatusPanel> {
                   Text(
                     'Last Error',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: RaikoColors.danger,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: RaikoColors.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     widget.client.lastError ?? 'Unknown error',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: RaikoColors.textMuted,
-                        ),
+                      color: RaikoColors.textMuted,
+                    ),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -148,9 +150,9 @@ class _ConnectionStatusPanelState extends State<ConnectionStatusPanel> {
                 const SizedBox(width: 6),
                 Text(
                   '${widget.client.agents.length} agent${widget.client.agents.length == 1 ? '' : 's'} connected',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
                 ),
               ],
             ),

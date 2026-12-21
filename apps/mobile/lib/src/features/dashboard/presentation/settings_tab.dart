@@ -47,8 +47,9 @@ class SettingsTab extends StatelessWidget {
           subtitle: 'Backend connection and device identity.',
           trailing: RaikoStatusBadge(
             label: client.lastError == null ? 'Healthy' : 'Error',
-            color:
-                client.lastError == null ? RaikoColors.success : RaikoColors.danger,
+            color: client.lastError == null
+                ? RaikoColors.success
+                : RaikoColors.danger,
           ),
         ),
         const SizedBox(height: 24),
@@ -60,13 +61,17 @@ class SettingsTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.dns_outlined, color: RaikoColors.textMuted, size: 18),
+                  Icon(
+                    Icons.dns_outlined,
+                    color: RaikoColors.textMuted,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Backend Endpoint',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -129,10 +134,7 @@ class SettingsTab extends StatelessWidget {
         const SizedBox(height: 16),
 
         // --- Connection status ---
-        ConnectionStatusPanel(
-          client: client,
-          onReconnect: onConnect,
-        ),
+        ConnectionStatusPanel(client: client, onReconnect: onConnect),
         const SizedBox(height: 16),
 
         // --- Device identity ---
@@ -142,13 +144,17 @@ class SettingsTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.badge_outlined, color: RaikoColors.textMuted, size: 18),
+                  Icon(
+                    Icons.badge_outlined,
+                    color: RaikoColors.textMuted,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Device Identity',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -157,7 +163,10 @@ class SettingsTab extends StatelessWidget {
                 controller: deviceNameController,
                 decoration: const InputDecoration(
                   labelText: 'Device name',
-                  prefixIcon: Icon(Icons.drive_file_rename_outline_rounded, size: 18),
+                  prefixIcon: Icon(
+                    Icons.drive_file_rename_outline_rounded,
+                    size: 18,
+                  ),
                   isDense: true,
                 ),
               ),
@@ -229,10 +238,16 @@ class _AccountCardState extends State<_AccountCard> {
           'The old key will stop working immediately. Your agent config.json must be updated with the new key.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Regenerate', style: TextStyle(color: RaikoColors.warning)),
+            child: Text(
+              'Regenerate',
+              style: TextStyle(color: RaikoColors.warning),
+            ),
           ),
         ],
       ),
@@ -244,13 +259,18 @@ class _AccountCardState extends State<_AccountCard> {
       await _auth.regenerateAPIKey();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('New API key sent to your email. Update your agent!')),
+          const SnackBar(
+            content: Text('New API key sent to your email. Update your agent!'),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: RaikoColors.danger),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: RaikoColors.danger,
+          ),
         );
       }
     } finally {
@@ -266,10 +286,16 @@ class _AccountCardState extends State<_AccountCard> {
         title: const Text('Sign Out?'),
         content: const Text('You will be returned to the sign-in screen.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Sign Out', style: TextStyle(color: RaikoColors.danger)),
+            child: Text(
+              'Sign Out',
+              style: TextStyle(color: RaikoColors.danger),
+            ),
           ),
         ],
       ),
@@ -288,11 +314,17 @@ class _AccountCardState extends State<_AccountCard> {
         children: [
           Row(
             children: [
-              Icon(Icons.account_circle_outlined, color: RaikoColors.textMuted, size: 18),
+              Icon(
+                Icons.account_circle_outlined,
+                color: RaikoColors.textMuted,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Account',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -337,17 +369,17 @@ class _InfoRow extends StatelessWidget {
             width: 90,
             child: Text(
               label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: RaikoColors.textMuted,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: RaikoColors.textMuted),
             ),
           ),
           Expanded(
             child: Text(
               value,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: isError ? RaikoColors.danger : null,
-                  ),
+                color: isError ? RaikoColors.danger : null,
+              ),
             ),
           ),
         ],

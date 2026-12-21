@@ -5,7 +5,9 @@ import 'package:raiko_mobile/src/core/auth/storage_service.dart';
 
 void main() {
   testWidgets('renders mobile dashboard shell', (WidgetTester tester) async {
-    FlutterSecureStorage.setMockInitialValues({StorageService.jwtKey: 'signed-in'});
+    FlutterSecureStorage.setMockInitialValues({
+      StorageService.jwtKey: 'signed-in',
+    });
     await tester.pumpWidget(RaikoMobileApp(autoStartBackend: false));
     await tester.pump();
 

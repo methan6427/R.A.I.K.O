@@ -25,7 +25,8 @@ class DevicesTab extends StatelessWidget {
           subtitle:
               'Agents and client devices currently visible to the control backend.',
           trailing: RaikoStatusBadge(
-            label: '${client.agents.length} agent${client.agents.length != 1 ? 's' : ''}',
+            label:
+                '${client.agents.length} agent${client.agents.length != 1 ? 's' : ''}',
             color: client.agents.isEmpty
                 ? RaikoColors.warning
                 : RaikoColors.success,
@@ -90,8 +91,8 @@ class DevicesTab extends StatelessWidget {
                 trailing: Text(
                   '${agent.supportedCommands.length} cmds',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                    color: RaikoColors.textMuted,
+                  ),
                 ),
               ),
             ),
@@ -116,8 +117,8 @@ class DevicesTab extends StatelessWidget {
                 trailing: Text(
                   formatTimeAgo(device.lastSeenAt),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                    color: RaikoColors.textMuted,
+                  ),
                 ),
               ),
             ),
@@ -136,16 +137,16 @@ class DevicesTab extends StatelessWidget {
                 Text(
                   'No devices connected',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                    color: RaikoColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Start the backend and connect an agent to see devices here.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                    color: RaikoColors.textMuted,
+                  ),
                 ),
               ],
             ),
@@ -185,8 +186,8 @@ class _MetricCard extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: RaikoColors.textSecondary,
-                    ),
+                  color: RaikoColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -194,16 +195,16 @@ class _MetricCard extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ),
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             caption,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: RaikoColors.textMuted,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
           ),
         ],
       ),
@@ -223,10 +224,10 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: RaikoColors.textMuted,
-              letterSpacing: 1.2,
-              fontWeight: FontWeight.w700,
-            ),
+          color: RaikoColors.textMuted,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

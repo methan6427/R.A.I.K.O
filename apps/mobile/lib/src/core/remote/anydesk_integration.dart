@@ -10,10 +10,7 @@ class AnyDeskIntegration {
       final Uri uri = _buildAnyDeskUri(sessionId);
 
       if (await canLaunchUrl(uri)) {
-        return await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        );
+        return await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         throw Exception('Cannot launch AnyDesk. Is it installed?');
       }

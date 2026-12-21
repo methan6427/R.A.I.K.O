@@ -14,9 +14,12 @@ class RaikoSettingsStore {
   static const String _websocketKey = 'raiko.backend.websocket_url';
   static const String _tokenKey = 'raiko.backend.auth_token';
   static const String _deviceNameKey = 'raiko.identity.device_name';
-  static const String _porcupineAccessKeyKey = 'raiko.voice.porcupine_access_key';
-  static const String _confirmBeforeExecuteKey = 'raiko.voice.confirm_before_execute';
-  static const String _listeningTimeoutKey = 'raiko.voice.listening_timeout_seconds';
+  static const String _porcupineAccessKeyKey =
+      'raiko.voice.porcupine_access_key';
+  static const String _confirmBeforeExecuteKey =
+      'raiko.voice.confirm_before_execute';
+  static const String _listeningTimeoutKey =
+      'raiko.voice.listening_timeout_seconds';
 
   final SharedPreferences? _prefs;
 

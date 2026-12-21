@@ -34,7 +34,9 @@ class RaikoHeader extends StatelessWidget {
 
         return Flex(
           direction: stacked ? Axis.vertical : Axis.horizontal,
-          crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          crossAxisAlignment: stacked
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
           children: [
             if (stacked) content else Expanded(child: content),
             if (trailing != null) ...[

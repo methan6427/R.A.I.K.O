@@ -55,13 +55,17 @@ class _CommandHistorySection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.terminal_rounded, color: RaikoColors.textMuted, size: 18),
+              Icon(
+                Icons.terminal_rounded,
+                color: RaikoColors.textMuted,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Command History',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -102,16 +106,16 @@ class _CommandRow extends StatelessWidget {
               children: [
                 Text(
                   '${command.action.toUpperCase()} \u2022 ${command.targetAgentId}',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   command.output ?? formatTimestamp(command.createdAt),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -144,13 +148,17 @@ class _LiveFeedSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.sensors_rounded, color: RaikoColors.accentStrong, size: 18),
+              Icon(
+                Icons.sensors_rounded,
+                color: RaikoColors.accentStrong,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Text(
                 'Live Feed',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Spacer(),
               if (events.isNotEmpty)
@@ -224,18 +232,18 @@ class _ActivityRow extends StatelessWidget {
                 ),
                 Text(
                   '${event.type} \u2022 ${event.actorId}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: RaikoColors.textMuted,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
                 ),
               ],
             ),
           ),
           Text(
             formatTimeAgo(event.createdAt),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: RaikoColors.textMuted,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: RaikoColors.textMuted),
           ),
         ],
       ),
@@ -255,9 +263,9 @@ class _EmptyState extends StatelessWidget {
       child: Center(
         child: Text(
           message,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: RaikoColors.textMuted,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: RaikoColors.textMuted),
         ),
       ),
     );

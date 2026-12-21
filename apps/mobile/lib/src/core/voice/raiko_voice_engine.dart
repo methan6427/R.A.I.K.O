@@ -37,10 +37,7 @@ class RaikoVoiceEngine extends ChangeNotifier {
   RaikoIntent? _parsedIntent;
   String? _responseText;
 
-  RaikoVoiceEngine({
-    required this.client,
-    required this.settings,
-  });
+  RaikoVoiceEngine({required this.client, required this.settings});
 
   RaikoVoiceState get state => _state;
   String? get lastError => _lastError;
@@ -49,9 +46,7 @@ class RaikoVoiceEngine extends ChangeNotifier {
   RaikoIntent? get parsedIntent => _parsedIntent;
   String? get responseText => _responseText;
 
-  Future<void> initialize({
-    String? porcupineAccessKey,
-  }) async {
+  Future<void> initialize({String? porcupineAccessKey}) async {
     try {
       _wakeWordDetector = RaikoWakeWordDetector();
       _stt = RaikoSpeechToText();
@@ -61,7 +56,9 @@ class RaikoVoiceEngine extends ChangeNotifier {
       _anydesk = AnyDeskIntegration();
 
       if (kDebugMode) {
-        _audioPlayer.onPlayerStateChanged.listen((s) => print('[TTS] player state: $s'));
+        _audioPlayer.onPlayerStateChanged.listen(
+          (s) => print('[TTS] player state: $s'),
+        );
         _audioPlayer.onLog.listen((msg) => print('[TTS] player log: $msg'));
       }
 
@@ -69,7 +66,10 @@ class RaikoVoiceEngine extends ChangeNotifier {
         await _wakeWordDetector.initialize(porcupineAccessKey);
       }
       await _stt.initialize();
-      await _intentParser.initialize(client.baseHttpUrl, client.connectionToken);
+      await _intentParser.initialize(
+        client.baseHttpUrl,
+        client.connectionToken,
+      );
 
       _initialized = true;
       _state = RaikoVoiceState.idle;
@@ -155,7 +155,9 @@ class RaikoVoiceEngine extends ChangeNotifier {
       }
 
       if (intent.command == 'ask_clarification') {
-        _playResponse('Could you please repeat that? I didn\'t quite understand.');
+        _playResponse(
+          'Could you please repeat that? I didn\'t quite understand.',
+        );
         _setState(RaikoVoiceState.idle);
         return;
       }
@@ -169,11 +171,17 @@ class RaikoVoiceEngine extends ChangeNotifier {
       final targetAgents = intent.targetAgent == 'all'
           ? client.agents
           : client.agents
-              .where((a) => a.name.toLowerCase().contains(intent.targetAgent.toLowerCase()))
-              .toList();
+                .where(
+                  (a) => a.name.toLowerCase().contains(
+                    intent.targetAgent.toLowerCase(),
+                  ),
+                )
+                .toList();
 
       if (targetAgents.isEmpty) {
-        _playResponse('I couldn\'t find ${intent.targetAgent}. Which agent did you mean?');
+        _playResponse(
+          'I couldn\'t find ${intent.targetAgent}. Which agent did you mean?',
+        );
         _setState(RaikoVoiceState.idle);
         return;
       }
@@ -195,7 +203,9 @@ class RaikoVoiceEngine extends ChangeNotifier {
       _setState(RaikoVoiceState.executing);
       if (kVoiceDryRun) {
         if (kDebugMode) {
-          print('[DRY RUN] Skipping command "${intent.command}" on ${targetAgents.map((a) => a.name).join(",")}');
+          print(
+            '[DRY RUN] Skipping command "${intent.command}" on ${targetAgents.map((a) => a.name).join(",")}',
+          );
         }
       } else {
         // Select the target agent before sending command
@@ -273,7 +283,9 @@ class RaikoVoiceEngine extends ChangeNotifier {
         await _playResponse('Opening AnyDesk for remote desktop access.');
         _setState(RaikoVoiceState.idle);
       } else {
-        _setError('AnyDesk not found or cannot launch. Please install it first.');
+        _setError(
+          'AnyDesk not found or cannot launch. Please install it first.',
+        );
       }
     } catch (e) {
       _setError('Failed to open remote desktop: $e');
@@ -309,10 +321,14 @@ class RaikoVoiceEngine extends ChangeNotifier {
       await _audioPlayer.play(DeviceFileSource(audioPath));
       // Don't hang in "speaking" if onPlayerComplete never fires (corrupt file, codec error)
       try {
-        await _audioPlayer.onPlayerComplete.first.timeout(const Duration(seconds: 15));
+        await _audioPlayer.onPlayerComplete.first.timeout(
+          const Duration(seconds: 15),
+        );
         if (kDebugMode) print('[TTS] Playback complete');
       } on TimeoutException {
-        if (kDebugMode) print('[TTS] Playback completion timeout (15s) — forcing idle');
+        if (kDebugMode) {
+          print('[TTS] Playback completion timeout (15s) — forcing idle');
+        }
         await _audioPlayer.stop();
       }
       _setState(RaikoVoiceState.idle);
@@ -328,8 +344,12 @@ class RaikoVoiceEngine extends ChangeNotifier {
     try {
       // Coolify backend redirects HTTP→HTTPS, but skip upgrade for local dev hosts
       final rawUrl = client.baseHttpUrl;
-      final isLocalHost = RegExp(r'^http://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)').hasMatch(rawUrl);
-      final backendUrl = isLocalHost ? rawUrl : rawUrl.replaceFirst(RegExp(r'^http://'), 'https://');
+      final isLocalHost = RegExp(
+        r'^http://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)',
+      ).hasMatch(rawUrl);
+      final backendUrl = isLocalHost
+          ? rawUrl
+          : rawUrl.replaceFirst(RegExp(r'^http://'), 'https://');
       final baseUrl = backendUrl.endsWith('/') ? backendUrl : '$backendUrl/';
       final uri = Uri.parse(baseUrl).resolve('api/tts');
       final request = await _httpClient.postUrl(uri);
@@ -344,12 +364,16 @@ class RaikoVoiceEngine extends ChangeNotifier {
       request.contentLength = body.length;
       request.write(body);
 
-      final response = await request.close().timeout(const Duration(seconds: 30));
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
 
       if (kDebugMode) {
         final ct = response.headers.value('content-type') ?? '<none>';
         final cl = response.headers.value('content-length') ?? '<unknown>';
-        print('[TTS] HTTP ${response.statusCode}  content-type=$ct  content-length=$cl');
+        print(
+          '[TTS] HTTP ${response.statusCode}  content-type=$ct  content-length=$cl',
+        );
       }
 
       if (response.statusCode >= 200 && response.statusCode < 400) {
@@ -361,22 +385,31 @@ class RaikoVoiceEngine extends ChangeNotifier {
 
         if (kDebugMode) {
           final head = audioBytes.take(8).toList();
-          final hex = head.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
-          final ascii = String.fromCharCodes(head.map((b) => (b >= 32 && b < 127) ? b : 0x2E));
-          final isRiff = audioBytes.length >= 4 &&
-              audioBytes[0] == 0x52 && audioBytes[1] == 0x49 &&
-              audioBytes[2] == 0x46 && audioBytes[3] == 0x46;
+          final hex = head
+              .map((b) => b.toRadixString(16).padLeft(2, '0'))
+              .join(' ');
+          final ascii = String.fromCharCodes(
+            head.map((b) => (b >= 32 && b < 127) ? b : 0x2E),
+          );
+          final isRiff =
+              audioBytes.length >= 4 &&
+              audioBytes[0] == 0x52 &&
+              audioBytes[1] == 0x49 &&
+              audioBytes[2] == 0x46 &&
+              audioBytes[3] == 0x46;
           print('[TTS] First bytes: $hex  ascii="$ascii"  isWAV=$isRiff');
           if (!isRiff) {
-            final preview = String.fromCharCodes(audioBytes.take(200))
-                .replaceAll('\n', ' ').replaceAll('\r', '');
+            final preview = String.fromCharCodes(
+              audioBytes.take(200),
+            ).replaceAll('\n', ' ').replaceAll('\r', '');
             print('[TTS] NOT a WAV. Preview: $preview');
           }
         }
 
         final dir = await getTemporaryDirectory();
-        final file =
-            File('${dir.path}/raiko-audio-${DateTime.now().millisecondsSinceEpoch}.wav');
+        final file = File(
+          '${dir.path}/raiko-audio-${DateTime.now().millisecondsSinceEpoch}.wav',
+        );
         await file.writeAsBytes(audioBytes);
         return file.path;
       } else {

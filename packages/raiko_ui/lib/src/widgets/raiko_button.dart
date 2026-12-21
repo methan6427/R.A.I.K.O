@@ -24,9 +24,11 @@ class RaikoButton extends StatelessWidget {
     final background = isDanger
         ? RaikoColors.danger
         : isSecondary
-            ? RaikoColors.backgroundRaised
-            : RaikoColors.accent;
-    final foreground = isDanger || isSecondary ? RaikoColors.textPrimary : RaikoColors.backgroundDeep;
+        ? RaikoColors.backgroundRaised
+        : RaikoColors.accent;
+    final foreground = isDanger || isSecondary
+        ? RaikoColors.textPrimary
+        : RaikoColors.backgroundDeep;
     final side = isSecondary
         ? const BorderSide(color: RaikoColors.borderStrong)
         : BorderSide(color: background.withValues(alpha: 0.2));
@@ -43,11 +45,7 @@ class RaikoButton extends StatelessWidget {
       shadowColor: Colors.transparent,
     );
     final child = icon == null
-        ? FilledButton(
-            onPressed: onPressed,
-            style: style,
-            child: Text(label),
-          )
+        ? FilledButton(onPressed: onPressed, style: style, child: Text(label))
         : FilledButton.icon(
             onPressed: onPressed,
             style: style,

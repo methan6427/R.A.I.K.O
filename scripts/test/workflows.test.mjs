@@ -86,3 +86,54 @@ describe('[SP03-C04] CI keeps the contract branch protection relies on', () => {
     }
   });
 });
+
+describe('[SP04-C08] Dart formatting blocks CI', () => {
+  /** The shell script of the step that checks the Flutter packages. */
+  const flutterStep = () => {
+    const text = ci();
+    const start = text.indexOf('- name: Flutter packages');
+    assert.ok(start >= 0, 'ci.yml has no "Flutter packages" step');
+    const next = text.indexOf('\n      - ', start + 1);
+    return text.slice(start, next < 0 ? undefined : next);
+  };
+
+  it('fails the build when dart format would change a file', () => {
+    const step = flutterStep();
+    const check = /if ! dart format --output=none --set-exit-if-changed lib test[^\n]*; then\n([\s\S]*?)\n\s*fi/.exec(step);
+    assert.ok(check, 'the step does not run dart format --set-exit-if-changed on lib and test');
+    assert.match(check[1], /::error /, 'a format failure is not reported as an error');
+    assert.match(check[1], /exit 1/, 'a format failure does not fail the step');
+    assert.doesNotMatch(check[1], /::warning/, 'a format failure is still only a warning');
+  });
+
+  it('checks the format before analyze and the tests, in every package', () => {
+    const step = flutterStep();
+    assert.match(step, /for pkg in \$FLUTTER_PACKAGES; do/);
+    const format = step.indexOf('dart format');
+    assert.ok(format < step.indexOf('flutter analyze') && format < step.indexOf('flutter test'));
+  });
+
+  it('every Dart package is formatted now', { skip: !hasDart() && 'dart is not installed here' }, () => {
+    for (const pkg of envOf(ci(), 'FLUTTER_PACKAGES').split(/\s+/)) {
+      const dirs = ['lib', 'test'].filter((dir) => fs.existsSync(path.join(ROOT, pkg, dir)));
+      try {
+        execFileSync('dart', ['format', '--output=none', '--set-exit-if-changed', ...dirs], {
+          cwd: path.join(ROOT, pkg),
+          encoding: 'utf8',
+          shell: process.platform === 'win32',
+        });
+      } catch (error) {
+        assert.fail(`${pkg} is not formatted:\n${error.stdout ?? error.message}`);
+      }
+    }
+  });
+});
+
+function hasDart() {
+  try {
+    execFileSync('dart', ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' });
+    return true;
+  } catch {
+    return false;
+  }
+}

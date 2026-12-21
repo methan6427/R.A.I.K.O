@@ -36,16 +36,38 @@ class RaikoScaffold extends StatelessWidget {
         decoration: const BoxDecoration(gradient: RaikoColors.heroGradient),
         child: Stack(
           children: [
-            const Positioned(top: -120, left: -80, child: _GlowBlob(size: 280, color: RaikoColors.accentSoft)),
-            const Positioned(top: 80, right: -100, child: _GlowBlob(size: 320, color: RaikoColors.accentStrong)),
-            const Positioned(bottom: -180, left: 40, child: _GlowBlob(size: 360, color: RaikoColors.accent)),
+            const Positioned(
+              top: -120,
+              left: -80,
+              child: _GlowBlob(size: 280, color: RaikoColors.accentSoft),
+            ),
+            const Positioned(
+              top: 80,
+              right: -100,
+              child: _GlowBlob(size: 320, color: RaikoColors.accentStrong),
+            ),
+            const Positioned(
+              bottom: -180,
+              left: 40,
+              child: _GlowBlob(size: 360, color: RaikoColors.accent),
+            ),
             SafeArea(
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
-                  final horizontal = math.max(20.0, math.min(40.0, constraints.maxWidth * 0.04));
-                  final vertical = constraints.maxWidth < RaikoBreakpoints.compact ? 20.0 : 28.0;
+                  final horizontal = math.max(
+                    20.0,
+                    math.min(40.0, constraints.maxWidth * 0.04),
+                  );
+                  final vertical =
+                      constraints.maxWidth < RaikoBreakpoints.compact
+                      ? 20.0
+                      : 28.0;
                   final resolvedPadding =
-                      padding ?? EdgeInsets.symmetric(horizontal: horizontal, vertical: vertical);
+                      padding ??
+                      EdgeInsets.symmetric(
+                        horizontal: horizontal,
+                        vertical: vertical,
+                      );
 
                   return Align(
                     alignment: alignment,
@@ -76,10 +98,7 @@ class RaikoScaffold extends StatelessWidget {
 }
 
 class _GlowBlob extends StatelessWidget {
-  const _GlowBlob({
-    required this.size,
-    required this.color,
-  });
+  const _GlowBlob({required this.size, required this.color});
 
   final double size;
   final Color color;

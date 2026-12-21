@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-
 class RaikoDeviceInfo {
   const RaikoDeviceInfo({
     required this.id,
@@ -64,9 +63,10 @@ class RaikoAgentInfo {
       status: json['status'] as String? ?? 'offline',
       connectedAt: json['connectedAt'] as String? ?? '',
       lastSeenAt: json['lastSeenAt'] as String? ?? '',
-      supportedCommands: (json['supportedCommands'] as List<dynamic>? ?? const <dynamic>[])
-          .map((dynamic item) => item.toString())
-          .toList(growable: false),
+      supportedCommands:
+          (json['supportedCommands'] as List<dynamic>? ?? const <dynamic>[])
+              .map((dynamic item) => item.toString())
+              .toList(growable: false),
     );
   }
 }
@@ -178,7 +178,9 @@ class RaikoWsClient extends ChangeNotifier {
     }
 
     try {
-      final headers = authToken.trim().isEmpty ? null : <String, dynamic>{'x-raiko-token': authToken.trim()};
+      final headers = authToken.trim().isEmpty
+          ? null
+          : <String, dynamic>{'x-raiko-token': authToken.trim()};
       final socket = await WebSocket.connect(backendUrl, headers: headers);
       _socket = socket;
       isConnected = true;
@@ -281,36 +283,61 @@ class RaikoWsClient extends ChangeNotifier {
   void _handleMessage(dynamic raw) {
     final json = jsonDecode(raw as String) as Map<String, dynamic>;
     final type = json['type'] as String? ?? 'unknown';
-    final payload = (json['payload'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+    final payload =
+        (json['payload'] as Map?)?.cast<String, dynamic>() ??
+        <String, dynamic>{};
 
     switch (type) {
       case 'device.state':
         devices = (payload['devices'] as List<dynamic>? ?? const <dynamic>[])
-            .map((dynamic item) => RaikoDeviceInfo.fromJson((item as Map).cast<String, dynamic>()))
+            .map(
+              (dynamic item) => RaikoDeviceInfo.fromJson(
+                (item as Map).cast<String, dynamic>(),
+              ),
+            )
             .toList(growable: false);
         agents = (payload['agents'] as List<dynamic>? ?? const <dynamic>[])
-            .map((dynamic item) => RaikoAgentInfo.fromJson((item as Map).cast<String, dynamic>()))
+            .map(
+              (dynamic item) => RaikoAgentInfo.fromJson(
+                (item as Map).cast<String, dynamic>(),
+              ),
+            )
             .toList(growable: false);
-        if (agents.isNotEmpty && agents.every((RaikoAgentInfo agent) => agent.id != selectedAgentId)) {
+        if (agents.isNotEmpty &&
+            agents.every(
+              (RaikoAgentInfo agent) => agent.id != selectedAgentId,
+            )) {
           selectedAgentId = agents.first.id;
         }
-        _log('State updated: ${agents.length} agent(s), ${devices.length} client device(s)');
+        _log(
+          'State updated: ${agents.length} agent(s), ${devices.length} client device(s)',
+        );
         break;
       case 'activity.snapshot':
         activity = (payload['activity'] as List<dynamic>? ?? const <dynamic>[])
-            .map((dynamic item) => RaikoActivityInfo.fromJson((item as Map).cast<String, dynamic>()))
+            .map(
+              (dynamic item) => RaikoActivityInfo.fromJson(
+                (item as Map).cast<String, dynamic>(),
+              ),
+            )
             .toList(growable: false);
         break;
       case 'command.snapshot':
         commands = (payload['commands'] as List<dynamic>? ?? const <dynamic>[])
-            .map((dynamic item) => RaikoCommandInfo.fromJson((item as Map).cast<String, dynamic>()))
+            .map(
+              (dynamic item) => RaikoCommandInfo.fromJson(
+                (item as Map).cast<String, dynamic>(),
+              ),
+            )
             .toList(growable: false);
         break;
       case 'command.dispatch':
         unawaited(_executeCommand(payload));
         break;
       case 'command.result':
-        _log('Result: ${payload['action']} -> ${payload['status']} (${payload['output']})');
+        _log(
+          'Result: ${payload['action']} -> ${payload['status']} (${payload['output']})',
+        );
         break;
       case 'ack':
         _log(payload['message'] as String? ?? 'Acknowledged');
@@ -345,11 +372,16 @@ class RaikoWsClient extends ChangeNotifier {
           output = 'Restart initiated';
           break;
         case 'sleep':
-          await Process.run('rundll32.exe', <String>['powrprof.dll,SetSuspendState', '0,1,0']);
+          await Process.run('rundll32.exe', <String>[
+            'powrprof.dll,SetSuspendState',
+            '0,1,0',
+          ]);
           output = 'Sleep initiated';
           break;
         case 'lock':
-          await Process.run('rundll32.exe', <String>['user32.dll,LockWorkStation']);
+          await Process.run('rundll32.exe', <String>[
+            'user32.dll,LockWorkStation',
+          ]);
           output = 'Workstation locked';
           break;
         default:
@@ -388,10 +420,7 @@ class RaikoWsClient extends ChangeNotifier {
       return;
     }
 
-    socket.add(jsonEncode(<String, Object?>{
-      'type': type,
-      'payload': payload,
-    }));
+    socket.add(jsonEncode(<String, Object?>{'type': type, 'payload': payload}));
   }
 
   void _log(String message) {

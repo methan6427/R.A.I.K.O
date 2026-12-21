@@ -61,10 +61,8 @@ class VoiceResponseDisplay extends StatelessWidget {
                         children: [
                           Text(
                             parsedIntent!.command,
-                            style:
-                                Theme.of(context).textTheme.labelMedium?.copyWith(
-                                      color: RaikoColors.textMuted,
-                                    ),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: RaikoColors.textMuted),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -80,16 +78,17 @@ class VoiceResponseDisplay extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: _getConfidenceColor(parsedIntent!.confidence)
-                            .withValues(alpha: 0.12),
+                        color: _getConfidenceColor(
+                          parsedIntent!.confidence,
+                        ).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         '${(parsedIntent!.confidence * 100).toStringAsFixed(0)}%',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: _getConfidenceColor(parsedIntent!.confidence),
-                              fontWeight: FontWeight.w600,
-                            ),
+                          color: _getConfidenceColor(parsedIntent!.confidence),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -124,9 +123,9 @@ class VoiceResponseDisplay extends StatelessWidget {
             color: RaikoColors.danger,
             child: Text(
               error!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: RaikoColors.danger,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: RaikoColors.danger),
             ),
           ),
       ],
@@ -160,8 +159,16 @@ class VoiceResponseDisplay extends StatelessWidget {
         const Color(0xFF06B6D4),
         Icons.volume_up_rounded,
       ),
-      RaikoVoiceState.error => ('Error occurred', RaikoColors.danger, Icons.error_rounded),
-      RaikoVoiceState.idle => ('Ready', RaikoColors.textMuted, Icons.check_circle_outline_rounded),
+      RaikoVoiceState.error => (
+        'Error occurred',
+        RaikoColors.danger,
+        Icons.error_rounded,
+      ),
+      RaikoVoiceState.idle => (
+        'Ready',
+        RaikoColors.textMuted,
+        Icons.check_circle_outline_rounded,
+      ),
     };
 
     return Container(
@@ -178,9 +185,9 @@ class VoiceResponseDisplay extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -211,9 +218,9 @@ class VoiceResponseDisplay extends StatelessWidget {
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),

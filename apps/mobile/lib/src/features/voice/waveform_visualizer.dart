@@ -66,8 +66,8 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
     final barColor = widget.isUserSpeaking
         ? RaikoColors.warning
         : widget.isAssistantSpeaking
-            ? RaikoColors.accentStrong
-            : RaikoColors.accentStrong.withValues(alpha: 0.3);
+        ? RaikoColors.accentStrong
+        : RaikoColors.accentStrong.withValues(alpha: 0.3);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -85,8 +85,7 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
                   child: AnimatedBuilder(
                     animation: _barControllers[index],
                     builder: (context, child) {
-                      final height =
-                          12 + (_barControllers[index].value * 20);
+                      final height = 12 + (_barControllers[index].value * 20);
                       return Container(
                         width: 2,
                         height: height,
@@ -98,7 +97,7 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
                                   BoxShadow(
                                     color: barColor.withValues(alpha: 0.5),
                                     blurRadius: 4,
-                                  )
+                                  ),
                                 ]
                               : [],
                         ),
@@ -115,12 +114,12 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
           widget.isUserSpeaking
               ? 'Listening...'
               : widget.isAssistantSpeaking
-                  ? 'Speaking...'
-                  : 'Ready',
+              ? 'Speaking...'
+              : 'Ready',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: barColor,
-                fontWeight: FontWeight.w600,
-              ),
+            color: barColor,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

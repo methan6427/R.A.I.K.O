@@ -244,6 +244,12 @@
         "name": "sign-in says how long to wait when limited"
       }
     ],
+    "SP04-C08": [
+      {
+        "file": "scripts/test/workflows.test.mjs",
+        "name": "Dart formatting blocks CI"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

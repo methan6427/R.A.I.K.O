@@ -21,9 +21,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRaikoTheme(),
-        home: const RaikoScaffold(
-          body: Center(child: Text('System Online')),
-        ),
+        home: const RaikoScaffold(body: Center(child: Text('System Online'))),
       ),
     );
 

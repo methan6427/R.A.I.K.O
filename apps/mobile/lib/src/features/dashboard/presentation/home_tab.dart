@@ -28,9 +28,7 @@ class HomeTab extends StatelessWidget {
                   children: [
                     Text(
                       'R.A.I.K.O',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
+                      style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.5,
@@ -40,8 +38,8 @@ class HomeTab extends StatelessWidget {
                     Text(
                       'Remote Kernel Operator',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: RaikoColors.textSecondary,
-                          ),
+                        color: RaikoColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -99,9 +97,9 @@ class _SessionCard extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 'Session',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -116,14 +114,14 @@ class _SessionCard extends StatelessWidget {
                   icon: client.isConnecting
                       ? Icons.hourglass_top_rounded
                       : (client.isConnected
-                          ? Icons.link_off_rounded
-                          : Icons.link_rounded),
+                            ? Icons.link_off_rounded
+                            : Icons.link_rounded),
                   isSecondary: client.isConnected,
                   onPressed: client.isConnecting
                       ? null
                       : (client.isConnected
-                          ? client.disconnect
-                          : () => onConnect()),
+                            ? client.disconnect
+                            : () => onConnect()),
                 ),
               ),
             ],
@@ -131,9 +129,11 @@ class _SessionCard extends StatelessWidget {
           if (client.agents.isNotEmpty) ...[
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
-              initialValue: client.agents.any(
-                (RaikoAgentInfo agent) => agent.id == client.selectedAgentId,
-              )
+              initialValue:
+                  client.agents.any(
+                    (RaikoAgentInfo agent) =>
+                        agent.id == client.selectedAgentId,
+                  )
                   ? client.selectedAgentId
                   : null,
               decoration: const InputDecoration(
@@ -179,10 +179,10 @@ class _CommandCenter extends StatelessWidget {
           child: Text(
             'COMMAND CENTER',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: RaikoColors.textMuted,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: RaikoColors.textMuted,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         GridView.count(
@@ -250,9 +250,9 @@ class _RecentCommandsCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 'Recent Commands',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -260,9 +260,9 @@ class _RecentCommandsCard extends StatelessWidget {
           if (recent.isEmpty)
             Text(
               'No commands sent yet.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: RaikoColors.textMuted,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: RaikoColors.textMuted),
             ),
           for (final RaikoCommandInfo command in recent)
             Padding(
@@ -284,9 +284,7 @@ class _RecentCommandsCard extends StatelessWidget {
                       children: [
                         Text(
                           command.action.toUpperCase(),
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelLarge
+                          style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.5,
@@ -294,10 +292,8 @@ class _RecentCommandsCard extends StatelessWidget {
                         ),
                         Text(
                           '${command.targetAgentId} \u2022 ${formatTimestamp(command.createdAt)}',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: RaikoColors.textMuted,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: RaikoColors.textMuted),
                         ),
                       ],
                     ),

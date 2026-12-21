@@ -101,9 +101,10 @@ jobs:
               set -e
               cd "$pkg"
               flutter pub get
-              # Warning only until SP04-C08 formats the code base once.
-              if ! dart format --output=none --set-exit-if-changed lib test > /dev/null; then
-                echo "::warning title=$pkg::dart format would change files (blocking from SP04-C08)"
+              # Blocking: run `dart format lib test` in the package and commit the result.
+              if ! dart format --output=none --set-exit-if-changed lib test; then
+                echo "::error title=$pkg::dart format would change the files listed above"
+                exit 1
               fi
               # Errors and warnings fail the build. Info-level lints do not (yet).
               flutter analyze --no-fatal-infos

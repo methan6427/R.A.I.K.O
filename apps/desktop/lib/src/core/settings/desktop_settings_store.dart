@@ -52,10 +52,14 @@ class DesktopSettingsStore {
       if (!file.existsSync()) return DesktopSettings.defaults;
       final map = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       return DesktopSettings(
-        backendUrl: map['backendUrl'] as String? ?? DesktopSettings.defaults.backendUrl,
-        authToken: map['authToken'] as String? ?? DesktopSettings.defaults.authToken,
-        deviceName: map['deviceName'] as String? ?? DesktopSettings.defaults.deviceName,
-        agentName: map['agentName'] as String? ?? DesktopSettings.defaults.agentName,
+        backendUrl:
+            map['backendUrl'] as String? ?? DesktopSettings.defaults.backendUrl,
+        authToken:
+            map['authToken'] as String? ?? DesktopSettings.defaults.authToken,
+        deviceName:
+            map['deviceName'] as String? ?? DesktopSettings.defaults.deviceName,
+        agentName:
+            map['agentName'] as String? ?? DesktopSettings.defaults.agentName,
       );
     } catch (_) {
       return DesktopSettings.defaults;
@@ -64,12 +68,14 @@ class DesktopSettingsStore {
 
   static void save(DesktopSettings settings) {
     try {
-      _file().writeAsStringSync(jsonEncode(<String, String>{
-        'backendUrl': settings.backendUrl,
-        'authToken': settings.authToken,
-        'deviceName': settings.deviceName,
-        'agentName': settings.agentName,
-      }));
+      _file().writeAsStringSync(
+        jsonEncode(<String, String>{
+          'backendUrl': settings.backendUrl,
+          'authToken': settings.authToken,
+          'deviceName': settings.deviceName,
+          'agentName': settings.agentName,
+        }),
+      );
     } catch (_) {}
   }
 }

@@ -51,9 +51,9 @@ class _VoiceSettingsPanelState extends State<VoiceSettingsPanel> {
               const SizedBox(width: 8),
               Text(
                 'Voice Assistant',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -61,9 +61,9 @@ class _VoiceSettingsPanelState extends State<VoiceSettingsPanel> {
           Text(
             'Preferences',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: RaikoColors.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: RaikoColors.textMuted,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 12),
           SwitchListTile(
@@ -74,9 +74,9 @@ class _VoiceSettingsPanelState extends State<VoiceSettingsPanel> {
             ),
             subtitle: Text(
               'Ask for confirmation before sending voice commands',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: RaikoColors.textMuted,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
             ),
             value: _confirmBeforeExecute,
             onChanged: (bool value) {
@@ -99,9 +99,9 @@ class _VoiceSettingsPanelState extends State<VoiceSettingsPanel> {
                   Text(
                     '${_listeningTimeout}s',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: RaikoColors.accentStrong,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: RaikoColors.accentStrong,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -118,9 +118,9 @@ class _VoiceSettingsPanelState extends State<VoiceSettingsPanel> {
               ),
               Text(
                 'Maximum time to record voice input',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: RaikoColors.textMuted,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
               ),
             ],
           ),

@@ -39,9 +39,10 @@ class _RaikoCommandButtonState extends State<RaikoCommandButton>
       vsync: this,
       duration: const Duration(milliseconds: 120),
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.92).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.92,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
   }
 
   @override
@@ -79,10 +80,7 @@ class _RaikoCommandButtonState extends State<RaikoCommandButton>
     return AnimatedBuilder(
       animation: _scaleAnimation,
       builder: (BuildContext context, Widget? child) {
-        return Transform.scale(
-          scale: _scaleAnimation.value,
-          child: child,
-        );
+        return Transform.scale(scale: _scaleAnimation.value, child: child);
       },
       child: GestureDetector(
         onTapDown: _onTapDown,
@@ -112,9 +110,7 @@ class _RaikoCommandButtonState extends State<RaikoCommandButton>
                   ),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: accentColor.withValues(
-                      alpha: _pressed ? 0.6 : 0.25,
-                    ),
+                    color: accentColor.withValues(alpha: _pressed ? 0.6 : 0.25),
                   ),
                   boxShadow: _pressed
                       ? [
@@ -129,20 +125,15 @@ class _RaikoCommandButtonState extends State<RaikoCommandButton>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      widget.icon,
-                      color: accentColor,
-                      size: 28,
-                    ),
+                    Icon(widget.icon, color: accentColor, size: 28),
                     const SizedBox(height: 10),
                     Text(
                       widget.label,
-                      style:
-                          Theme.of(context).textTheme.labelLarge?.copyWith(
-                                color: RaikoColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.3,
-                              ),
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: RaikoColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.3,
+                      ),
                     ),
                   ],
                 ),

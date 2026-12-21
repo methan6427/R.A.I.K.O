@@ -80,22 +80,26 @@ class _DesktopDashboardScreenState extends State<DesktopDashboardScreen> {
         onApplyConnectionSettings: () {
           client.updateBackendUrl(backendUrlController.text);
           client.updateAuthToken(authTokenController.text);
-          DesktopSettingsStore.save(DesktopSettings(
-            backendUrl: client.backendUrl,
-            authToken: client.authToken,
-            deviceName: client.deviceName,
-            agentName: client.agentName,
-          ));
+          DesktopSettingsStore.save(
+            DesktopSettings(
+              backendUrl: client.backendUrl,
+              authToken: client.authToken,
+              deviceName: client.deviceName,
+              agentName: client.agentName,
+            ),
+          );
         },
         onApplyIdentitySettings: () {
           client.updateDeviceName(deviceNameController.text);
           client.updateAgentName(agentNameController.text);
-          DesktopSettingsStore.save(DesktopSettings(
-            backendUrl: client.backendUrl,
-            authToken: client.authToken,
-            deviceName: client.deviceName,
-            agentName: client.agentName,
-          ));
+          DesktopSettingsStore.save(
+            DesktopSettings(
+              backendUrl: client.backendUrl,
+              authToken: client.authToken,
+              deviceName: client.deviceName,
+              agentName: client.agentName,
+            ),
+          );
         },
         onConnect: _connect,
       ),
@@ -162,7 +166,10 @@ class _DesktopSidebar extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text('Operations Bridge', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Operations Bridge',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 8),
             Text(
               'Persistent control surface for backend links, device routing, and command dispatch.',
@@ -171,13 +178,19 @@ class _DesktopSidebar extends StatelessWidget {
             const SizedBox(height: 16),
             RaikoStatusBadge(
               label: client.isConnected ? 'Synchronized' : 'Disconnected',
-              color: client.isConnected ? RaikoColors.success : RaikoColors.danger,
+              color: client.isConnected
+                  ? RaikoColors.success
+                  : RaikoColors.danger,
             ),
             const SizedBox(height: 20),
             RaikoButton(
               label: client.isConnected ? 'Disconnect' : 'Connect',
-              icon: client.isConnected ? Icons.link_off_rounded : Icons.wifi_tethering_rounded,
-              onPressed: client.isConnected ? client.disconnect : () => onConnect(),
+              icon: client.isConnected
+                  ? Icons.link_off_rounded
+                  : Icons.wifi_tethering_rounded,
+              onPressed: client.isConnected
+                  ? client.disconnect
+                  : () => onConnect(),
             ),
             const SizedBox(height: 20),
             _SidebarButton(
@@ -208,10 +221,15 @@ class _DesktopSidebar extends StatelessWidget {
               onTap: () => onDestinationSelected(3),
             ),
             const SizedBox(height: 24),
-            Text('Selected agent', style: Theme.of(context).textTheme.labelMedium),
+            Text(
+              'Selected agent',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
             const SizedBox(height: 6),
             Text(
-              client.selectedAgentId.isEmpty ? 'No agent selected' : client.selectedAgentId,
+              client.selectedAgentId.isEmpty
+                  ? 'No agent selected'
+                  : client.selectedAgentId,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
@@ -222,10 +240,7 @@ class _DesktopSidebar extends StatelessWidget {
 }
 
 class _DashboardTab extends StatelessWidget {
-  const _DashboardTab({
-    required this.client,
-    required this.onConnect,
-  });
+  const _DashboardTab({required this.client, required this.onConnect});
 
   final RaikoWsClient client;
   final Future<void> Function() onConnect;
@@ -237,17 +252,24 @@ class _DashboardTab extends StatelessWidget {
         RaikoHeader(
           eyebrow: 'DASHBOARD',
           title: 'Desktop Command Console',
-          subtitle: 'Command dispatch, route health, and live endpoint visibility.',
+          subtitle:
+              'Command dispatch, route health, and live endpoint visibility.',
           trailing: RaikoStatusBadge(
-            label: client.agents.isEmpty ? 'Awaiting Agents' : '${client.agents.length} Ready',
-            color: client.agents.isEmpty ? RaikoColors.warning : RaikoColors.success,
+            label: client.agents.isEmpty
+                ? 'Awaiting Agents'
+                : '${client.agents.length} Ready',
+            color: client.agents.isEmpty
+                ? RaikoColors.warning
+                : RaikoColors.success,
           ),
         ),
         const SizedBox(height: 24),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _SessionCard(client: client, onConnect: onConnect)),
+            Expanded(
+              child: _SessionCard(client: client, onConnect: onConnect),
+            ),
             const SizedBox(width: 16),
             Expanded(child: _QuickActionsCard(client: client)),
           ],
@@ -278,7 +300,8 @@ class _DevicesTab extends StatelessWidget {
         RaikoHeader(
           eyebrow: 'DEVICES',
           title: 'Fleet Overview',
-          subtitle: 'View live agents and operator consoles connected to the control plane.',
+          subtitle:
+              'View live agents and operator consoles connected to the control plane.',
         ),
         const SizedBox(height: 24),
         Row(
@@ -343,7 +366,9 @@ class _DevicesTab extends StatelessWidget {
                 subtitle: '${device.platform} • ${device.kind}',
                 statusLabel: device.status.toUpperCase(),
                 statusColor: _statusColor(device.status),
-                icon: device.kind == 'mobile' ? Icons.phone_android_rounded : Icons.desktop_windows_rounded,
+                icon: device.kind == 'mobile'
+                    ? Icons.phone_android_rounded
+                    : Icons.desktop_windows_rounded,
                 trailing: Text(
                   _formatTimestamp(device.lastSeenAt),
                   style: Theme.of(context).textTheme.labelMedium,
@@ -369,7 +394,8 @@ class _ActivityTab extends StatelessWidget {
         RaikoHeader(
           eyebrow: 'ACTIVITY',
           title: 'Execution Feed',
-          subtitle: 'Review command throughput, acknowledgements, and device-side activity.',
+          subtitle:
+              'Review command throughput, acknowledgements, and device-side activity.',
         ),
         const SizedBox(height: 24),
         Row(
@@ -413,14 +439,18 @@ class _SettingsTab extends StatelessWidget {
         RaikoHeader(
           eyebrow: 'SETTINGS',
           title: 'Desktop Runtime Settings',
-          subtitle: 'Adjust the operator endpoint and inspect the active workstation identity.',
+          subtitle:
+              'Adjust the operator endpoint and inspect the active workstation identity.',
         ),
         const SizedBox(height: 24),
         RaikoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Backend Endpoint', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                'Backend Endpoint',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               Text(
                 'Use the production websocket gateway or point to a local backend during validation.',
@@ -434,7 +464,9 @@ class _SettingsTab extends StatelessWidget {
               const SizedBox(height: 16),
               TextField(
                 controller: authTokenController,
-                decoration: const InputDecoration(labelText: 'Auth token (optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Auth token (optional)',
+                ),
                 obscureText: true,
               ),
               const SizedBox(height: 16),
@@ -466,7 +498,10 @@ class _SettingsTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Device & Agent Identity', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                'Device & Agent Identity',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               Text(
                 'Rename this workstation and the agent it registers as.',
@@ -480,7 +515,9 @@ class _SettingsTab extends StatelessWidget {
               const SizedBox(height: 12),
               TextField(
                 controller: agentNameController,
-                decoration: const InputDecoration(labelText: 'Agent name (shown in target agent list)'),
+                decoration: const InputDecoration(
+                  labelText: 'Agent name (shown in target agent list)',
+                ),
               ),
               const SizedBox(height: 16),
               RaikoButton(
@@ -492,8 +529,18 @@ class _SettingsTab extends StatelessWidget {
               const SizedBox(height: 16),
               _InfoRow(label: 'Device ID', value: client.deviceId),
               _InfoRow(label: 'Platform', value: client.platform),
-              _InfoRow(label: 'Selected Agent', value: client.selectedAgentId.isEmpty ? 'none' : client.selectedAgentId),
-              _InfoRow(label: 'Auth Token', value: client.authToken.isEmpty ? 'not configured' : 'configured'),
+              _InfoRow(
+                label: 'Selected Agent',
+                value: client.selectedAgentId.isEmpty
+                    ? 'none'
+                    : client.selectedAgentId,
+              ),
+              _InfoRow(
+                label: 'Auth Token',
+                value: client.authToken.isEmpty
+                    ? 'not configured'
+                    : 'configured',
+              ),
               if (client.lastError != null)
                 _InfoRow(label: 'Last Error', value: client.lastError!),
             ],
@@ -505,10 +552,7 @@ class _SettingsTab extends StatelessWidget {
 }
 
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({
-    required this.client,
-    required this.onConnect,
-  });
+  const _SessionCard({required this.client, required this.onConnect});
 
   final RaikoWsClient client;
   final Future<void> Function() onConnect;
@@ -519,7 +563,10 @@ class _SessionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Session Routing', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Session Routing',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           Text(
             'Attach the operator console to the backend and choose the active Windows agent.',
@@ -528,12 +575,19 @@ class _SessionCard extends StatelessWidget {
           const SizedBox(height: 16),
           RaikoButton(
             label: client.isConnected ? 'Disconnect' : 'Connect to Backend',
-            icon: client.isConnected ? Icons.link_off_rounded : Icons.wifi_tethering_rounded,
-            onPressed: client.isConnected ? client.disconnect : () => onConnect(),
+            icon: client.isConnected
+                ? Icons.link_off_rounded
+                : Icons.wifi_tethering_rounded,
+            onPressed: client.isConnected
+                ? client.disconnect
+                : () => onConnect(),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            initialValue: client.agents.any((RaikoAgentInfo agent) => agent.id == client.selectedAgentId)
+            initialValue:
+                client.agents.any(
+                  (RaikoAgentInfo agent) => agent.id == client.selectedAgentId,
+                )
                 ? client.selectedAgentId
                 : null,
             decoration: const InputDecoration(labelText: 'Target agent'),
@@ -568,9 +622,21 @@ class _QuickActionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[
-      RaikoButton(label: 'Lock', icon: Icons.lock_outline_rounded, onPressed: () => client.sendCommand('lock')),
-      RaikoButton(label: 'Sleep', icon: Icons.nightlight_round, onPressed: () => client.sendCommand('sleep')),
-      RaikoButton(label: 'Restart', icon: Icons.restart_alt_rounded, onPressed: () => client.sendCommand('restart')),
+      RaikoButton(
+        label: 'Lock',
+        icon: Icons.lock_outline_rounded,
+        onPressed: () => client.sendCommand('lock'),
+      ),
+      RaikoButton(
+        label: 'Sleep',
+        icon: Icons.nightlight_round,
+        onPressed: () => client.sendCommand('sleep'),
+      ),
+      RaikoButton(
+        label: 'Restart',
+        icon: Icons.restart_alt_rounded,
+        onPressed: () => client.sendCommand('restart'),
+      ),
       RaikoButton(
         label: 'Shutdown',
         icon: Icons.power_settings_new_rounded,
@@ -585,7 +651,10 @@ class _QuickActionsCard extends StatelessWidget {
         children: [
           Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Text('High-priority execution controls for the selected agent.', style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            'High-priority execution controls for the selected agent.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: 16),
           GridView.count(
             crossAxisCount: 2,
@@ -618,7 +687,10 @@ class _PrimaryAgentCard extends StatelessWidget {
           Text('Primary Agent', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           if (agent == null)
-            Text('No agent selected.', style: Theme.of(context).textTheme.bodyMedium)
+            Text(
+              'No agent selected.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            )
           else
             RaikoDeviceTile(
               title: agent.name,
@@ -648,10 +720,16 @@ class _RecentCommandsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Recent Commands', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Recent Commands',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           if (client.commands.isEmpty)
-            Text('No commands recorded yet.', style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              'No commands recorded yet.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           for (final RaikoCommandInfo command in client.commands.take(6))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -679,10 +757,16 @@ class _CommandHistoryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Command History', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Command History',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           if (client.commands.isEmpty)
-            Text('No command activity yet.', style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              'No command activity yet.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           for (final RaikoCommandInfo command in client.commands.take(12))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -710,16 +794,23 @@ class _ActivityFeedCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Backend Activity', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Backend Activity',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           if (client.activity.isEmpty)
-            Text('No backend events have been received.', style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              'No backend events have been received.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           for (final RaikoActivityInfo event in client.activity.take(12))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _TimelineRow(
                 title: '${event.type} • ${event.actorId}',
-                subtitle: '${event.detail} • ${_formatTimestamp(event.createdAt)}',
+                subtitle:
+                    '${event.detail} • ${_formatTimestamp(event.createdAt)}',
                 badgeLabel: 'LIVE',
                 badgeColor: RaikoColors.accentStrong,
               ),
@@ -809,22 +900,33 @@ class _SidebarButton extends StatelessWidget {
       child: Ink(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? RaikoColors.accent.withValues(alpha: 0.18) : Colors.transparent,
+          color: selected
+              ? RaikoColors.accent.withValues(alpha: 0.18)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? RaikoColors.accentStrong.withValues(alpha: 0.42) : RaikoColors.border,
+            color: selected
+                ? RaikoColors.accentStrong.withValues(alpha: 0.42)
+                : RaikoColors.border,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: selected ? RaikoColors.accentStrong : RaikoColors.textSecondary),
+            Icon(
+              icon,
+              color: selected
+                  ? RaikoColors.accentStrong
+                  : RaikoColors.textSecondary,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: selected ? RaikoColors.textPrimary : RaikoColors.textSecondary,
-                    ),
+                  color: selected
+                      ? RaikoColors.textPrimary
+                      : RaikoColors.textSecondary,
+                ),
               ),
             ),
           ],
@@ -870,10 +972,7 @@ class _TimelineRow extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.label,
-    required this.value,
-  });
+  const _InfoRow({required this.label, required this.value});
 
   final String label;
   final String value;

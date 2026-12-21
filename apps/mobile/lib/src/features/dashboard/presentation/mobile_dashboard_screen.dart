@@ -64,10 +64,7 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
       initialConfig: widget.initialBackendConfig,
     )..addListener(_onChanged);
 
-    voiceEngine = RaikoVoiceEngine(
-      client: client,
-      settings: widget.settings,
-    );
+    voiceEngine = RaikoVoiceEngine(client: client, settings: widget.settings);
     _initializeVoiceEngine();
 
     baseHttpUrlController = TextEditingController(text: client.baseHttpUrl);
@@ -98,9 +95,7 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
     final porcupineKey = widget.settings.porcupineAccessKey;
 
     try {
-      await voiceEngine.initialize(
-        porcupineAccessKey: porcupineKey,
-      );
+      await voiceEngine.initialize(porcupineAccessKey: porcupineKey);
       if (mounted) {
         voiceEngine.addListener(_onVoiceEngineChanged);
         setState(() {});
@@ -195,18 +190,13 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: color.withValues(alpha: 0.94),
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 96),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: Row(
           children: [
             Icon(icon, color: Colors.white, size: 18),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: Colors.white),
-              ),
+              child: Text(message, style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -246,10 +236,7 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (BuildContext context) {
-        return VoiceRelayModal(
-          voiceEngine: voiceEngine,
-          client: client,
-        );
+        return VoiceRelayModal(voiceEngine: voiceEngine, client: client);
       },
     );
   }
@@ -333,7 +320,9 @@ class _MobileDashboardScreenState extends State<MobileDashboardScreen> {
                   alpha: 0.85,
                 ),
                 surfaceTintColor: Colors.transparent,
-                indicatorColor: RaikoColors.accentStrong.withValues(alpha: 0.12),
+                indicatorColor: RaikoColors.accentStrong.withValues(
+                  alpha: 0.12,
+                ),
                 iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>(
                   (Set<WidgetState> states) => IconThemeData(
                     color: states.contains(WidgetState.selected)

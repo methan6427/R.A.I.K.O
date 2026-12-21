@@ -21,19 +21,12 @@ abstract final class RaikoColors {
   static const heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF09101F),
-      Color(0xFF0C1830),
-      Color(0xFF09101A),
-    ],
+    colors: [Color(0xFF09101F), Color(0xFF0C1830), Color(0xFF09101A)],
   );
 
   static const cardGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xEE18233C),
-      Color(0xDD10192E),
-    ],
+    colors: [Color(0xEE18233C), Color(0xDD10192E)],
   );
 }

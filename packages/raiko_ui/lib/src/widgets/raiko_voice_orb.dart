@@ -36,12 +36,14 @@ class _RaikoVoiceOrbState extends State<RaikoVoiceOrb>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     );
-    _pulseAnimation = Tween<double>(begin: 0.95, end: 1.05).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-    _glowAnimation = Tween<double>(begin: 0.3, end: 0.7).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _pulseAnimation = Tween<double>(
+      begin: 0.95,
+      end: 1.05,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+    _glowAnimation = Tween<double>(
+      begin: 0.3,
+      end: 0.7,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
     if (widget.isActive) {
       _controller.repeat(reverse: true);
     }
@@ -51,7 +53,8 @@ class _RaikoVoiceOrbState extends State<RaikoVoiceOrb>
   void didUpdateWidget(RaikoVoiceOrb oldWidget) {
     super.didUpdateWidget(oldWidget);
     final stateStr = widget.voiceState?.toString() ?? '';
-    final shouldAnimate = widget.isActive &&
+    final shouldAnimate =
+        widget.isActive &&
         (stateStr.endsWith('listening') ||
             stateStr.endsWith('processing') ||
             stateStr.endsWith('speaking'));
@@ -111,7 +114,8 @@ class _RaikoVoiceOrbState extends State<RaikoVoiceOrb>
     final stateColor = _getStateColor();
     final glowColor = widget.isActive ? stateColor : RaikoColors.textMuted;
     final stateStr = widget.voiceState?.toString() ?? '';
-    final shouldPulse = widget.isActive &&
+    final shouldPulse =
+        widget.isActive &&
         (stateStr.endsWith('listening') ||
             stateStr.endsWith('processing') ||
             stateStr.endsWith('speaking'));
@@ -161,10 +165,10 @@ class _RaikoVoiceOrbState extends State<RaikoVoiceOrb>
         _getStateLabel(),
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: RaikoColors.backgroundDeep,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-            ),
+          color: RaikoColors.backgroundDeep,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
+        ),
       ),
     );
 
@@ -180,10 +184,7 @@ class _RaikoVoiceOrbState extends State<RaikoVoiceOrb>
         child: InkWell(
           onTap: widget.onPressed,
           customBorder: const CircleBorder(),
-          child: Tooltip(
-            message: widget.tooltip ?? widget.label,
-            child: orb,
-          ),
+          child: Tooltip(message: widget.tooltip ?? widget.label, child: orb),
         ),
       ),
     );

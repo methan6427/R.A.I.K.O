@@ -115,7 +115,10 @@ ThemeData buildRaikoTheme() {
       disabledColor: RaikoColors.border,
       side: const BorderSide(color: RaikoColors.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      labelStyle: const TextStyle(color: RaikoColors.textPrimary, fontWeight: FontWeight.w600),
+      labelStyle: const TextStyle(
+        color: RaikoColors.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
     ),
     listTileTheme: const ListTileThemeData(
       iconColor: RaikoColors.accent,

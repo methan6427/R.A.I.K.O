@@ -13,8 +13,12 @@ class RaikoIntentParser {
   Future<void> initialize(String backendUrl, String authToken) async {
     try {
       // Upgrade HTTP to HTTPS for remote hosts (Coolify redirects); leave local dev as-is
-      final isLocalHost = RegExp(r'^http://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)').hasMatch(backendUrl);
-      _backendUrl = isLocalHost ? backendUrl : backendUrl.replaceFirst(RegExp(r'^http://'), 'https://');
+      final isLocalHost = RegExp(
+        r'^http://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)',
+      ).hasMatch(backendUrl);
+      _backendUrl = isLocalHost
+          ? backendUrl
+          : backendUrl.replaceFirst(RegExp(r'^http://'), 'https://');
       _authToken = authToken;
       _httpClient = HttpClient();
     } catch (e) {
@@ -48,7 +52,9 @@ class RaikoIntentParser {
       request.contentLength = body.length;
       request.write(body);
 
-      final response = await request.close().timeout(const Duration(seconds: 30));
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
 
       if (response.statusCode == 200) {
         final responseBody = await response.transform(utf8.decoder).join();

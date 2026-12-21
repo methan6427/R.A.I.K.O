@@ -46,7 +46,8 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
   void _onVoiceStateChanged() {
     setState(() {
       _isUserSpeaking = widget.voiceEngine.state == RaikoVoiceState.listening;
-      _isAssistantSpeaking = widget.voiceEngine.state == RaikoVoiceState.speaking;
+      _isAssistantSpeaking =
+          widget.voiceEngine.state == RaikoVoiceState.speaking;
     });
   }
 
@@ -59,9 +60,9 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
       await widget.voiceEngine.processTextCommand(text);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -118,9 +119,7 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                           children: [
                             Text(
                               'Voice Relay',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
+                              style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w700,
                                     color: RaikoColors.textPrimary,
@@ -129,19 +128,13 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                             if (widget.voiceEngine.lastError != null)
                               Text(
                                 'Error: ${widget.voiceEngine.lastError}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: RaikoColors.danger,
-                                    ),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: RaikoColors.danger),
                               )
                             else
                               Text(
                                 'Control your agents with voice or text',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       color: RaikoColors.textSecondary,
                                     ),
@@ -184,8 +177,9 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: RaikoColors.accentStrong
-                                  .withValues(alpha: 0.4),
+                              color: RaikoColors.accentStrong.withValues(
+                                alpha: 0.4,
+                              ),
                               blurRadius: 30,
                               spreadRadius: 5,
                             ),
@@ -206,8 +200,9 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: RaikoColors.accentStrong
-                                  .withValues(alpha: 0.5),
+                              color: RaikoColors.accentStrong.withValues(
+                                alpha: 0.5,
+                              ),
                               blurRadius: 20,
                             ),
                           ],
@@ -240,9 +235,7 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                         hintText: 'Type a command...',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: RaikoColors.border,
-                          ),
+                          borderSide: BorderSide(color: RaikoColors.border),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -266,7 +259,8 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                           child: RaikoButton(
                             label: 'Start Voice',
                             icon: Icons.mic_rounded,
-                            onPressed: (widget.client.selectedAgentId.isEmpty ||
+                            onPressed:
+                                (widget.client.selectedAgentId.isEmpty ||
                                     !widget.voiceEngine.isInitialized)
                                 ? null
                                 : () async {
@@ -280,7 +274,8 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                             label: 'Send',
                             icon: Icons.send_rounded,
                             isSecondary: true,
-                            onPressed: (_textController.text.isEmpty ||
+                            onPressed:
+                                (_textController.text.isEmpty ||
                                     widget.client.selectedAgentId.isEmpty ||
                                     !widget.voiceEngine.isInitialized)
                                 ? null
@@ -305,23 +300,17 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                     Text(
                       'Try saying:',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: RaikoColors.textMuted,
-                          ),
+                        color: RaikoColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _SuggestionChip(
-                          label: '"Lock the PC"',
-                        ),
-                        _SuggestionChip(
-                          label: '"Restart my workstation"',
-                        ),
-                        _SuggestionChip(
-                          label: '"Put desktop to sleep"',
-                        ),
+                        _SuggestionChip(label: '"Lock the PC"'),
+                        _SuggestionChip(label: '"Restart my workstation"'),
+                        _SuggestionChip(label: '"Put desktop to sleep"'),
                       ],
                     ),
                   ] else ...[
@@ -364,9 +353,9 @@ class _SuggestionChip extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: RaikoColors.accentStrong,
-              fontStyle: FontStyle.italic,
-            ),
+          color: RaikoColors.accentStrong,
+          fontStyle: FontStyle.italic,
+        ),
       ),
     );
   }

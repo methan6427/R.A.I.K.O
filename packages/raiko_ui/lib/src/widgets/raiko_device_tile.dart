@@ -91,10 +91,7 @@ class RaikoDeviceTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         RaikoStatusBadge(label: statusLabel, color: statusColor),
-        if (trailing != null) ...[
-          const SizedBox(height: 10),
-          trailing!,
-        ],
+        if (trailing != null) ...[const SizedBox(height: 10), trailing!],
       ],
     );
   }
