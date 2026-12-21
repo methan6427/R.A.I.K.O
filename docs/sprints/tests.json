@@ -124,6 +124,24 @@
         "name": "login is rate limited per address"
       }
     ],
+    "SP04-C04": [
+      {
+        "file": "apps/backend/src/server/ownership.test.ts",
+        "name": "a user lists and commands only their own agents"
+      },
+      {
+        "file": "apps/backend/src/server/ownership.test.ts",
+        "name": "another user's agent ID returns 404 over REST and the WebSocket"
+      },
+      {
+        "file": "apps/backend/src/server/ownership.test.ts",
+        "name": "heartbeats keep the owner, and a PC owned by someone else cannot be taken over"
+      },
+      {
+        "file": "apps/backend/src/server/ownership.test.ts",
+        "name": "a socket with no valid token is refused"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

@@ -4,7 +4,8 @@ import type { DatabaseClient } from "../../database/database.js";
 
 export interface ActivityRepository {
   insert(entry: ActivityEntry): Promise<ActivityEntry>;
-  listRecent(limit: number): Promise<ActivityEntry[]>;
+  /** With ownerId, only entries about that account's devices and agents. */
+  listRecent(limit: number, ownerId?: string): Promise<ActivityEntry[]>;
 }
 
 interface ActivityRow extends QueryResultRow {
@@ -29,15 +30,20 @@ export class PostgresActivityRepository implements ActivityRepository {
     return entry;
   }
 
-  async listRecent(limit: number): Promise<ActivityEntry[]> {
+  async listRecent(limit: number, ownerId?: string): Promise<ActivityEntry[]> {
+    const owned = ownerId
+      ? `WHERE actor_id IN (SELECT id FROM agents WHERE user_id = $2)
+           OR actor_id IN (SELECT id FROM devices WHERE user_id = $2)`
+      : "";
     const result = await this.database.query<ActivityRow>(
       `
         SELECT actor_id, type, detail, created_at
         FROM activity_logs
+        ${owned}
         ORDER BY created_at DESC
         LIMIT $1
       `,
-      [limit],
+      ownerId ? [limit, ownerId] : [limit],
     );
 
     return result.rows.map((row) => ({

@@ -55,7 +55,7 @@ export async function createApp(
     logger,
     database,
     attachGateway() {
-      attachWebSocketGateway(app.server, modules, logger.child("ws-gateway"));
+      attachWebSocketGateway(app.server, modules, logger.child("ws-gateway"), database);
     },
   };
 }

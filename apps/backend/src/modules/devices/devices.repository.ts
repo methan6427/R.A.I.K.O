@@ -19,6 +19,8 @@ export interface UpsertDeviceConnectionInput {
 
 export interface UpsertAgentConnectionInput {
   id: string;
+  /** Claims an unowned agent. An agent that already has an owner keeps it. */
+  userId?: string;
   name: string;
   platform: string;
   supportedCommands: AgentCommand[];
@@ -27,9 +29,15 @@ export interface UpsertAgentConnectionInput {
   macAddress?: string;
 }
 
+/** An agent with its owner, for the server's own checks. The owner is never sent to clients. */
+export type OwnedAgentSummary = AgentSummary & { ownerId: string | null };
+
 export interface DevicesRepository {
   upsertDeviceConnection(input: UpsertDeviceConnectionInput): Promise<DeviceSummary>;
-  upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<AgentSummary>;
+  upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<OwnedAgentSummary>;
+  /** undefined when there is no such agent, null when it has no owner. */
+  getAgentOwner(agentId: string): Promise<string | null | undefined>;
+  setAgentOwner(agentId: string, userId: string): Promise<void>;
   reconcileStartupState(disconnectedAt: string): Promise<{
     devicesMarkedOffline: number;
     agentsMarkedOffline: number;
@@ -38,7 +46,7 @@ export interface DevicesRepository {
   markDeviceDisconnected(deviceId: string, disconnectedAt: string): Promise<void>;
   markAgentDisconnected(agentId: string, disconnectedAt: string): Promise<void>;
   listOnlineDevices(): Promise<DeviceSummary[]>;
-  listOnlineAgents(): Promise<AgentSummary[]>;
+  listOnlineAgents(): Promise<OwnedAgentSummary[]>;
 }
 
 interface DeviceRow extends QueryResultRow {
@@ -60,6 +68,7 @@ interface AgentRow extends QueryResultRow {
   last_seen_at: string | Date;
   supported_commands: AgentCommand[] | null;
   mac_address?: string | null;
+  user_id?: string | null;
 }
 
 export class PostgresDevicesRepository implements DevicesRepository {
@@ -139,7 +148,7 @@ export class PostgresDevicesRepository implements DevicesRepository {
     return mapDeviceRow(result.rows[0]!);
   }
 
-  async upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<AgentSummary> {
+  async upsertAgentConnection(input: UpsertAgentConnectionInput): Promise<OwnedAgentSummary> {
     const result = await this.database.query<AgentRow>(
       `
         INSERT INTO agents (
@@ -152,9 +161,10 @@ export class PostgresDevicesRepository implements DevicesRepository {
           connected_at,
           last_seen_at,
           disconnected_at,
-          updated_at
+          updated_at,
+          user_id
         )
-        VALUES ($1, $2, $3, 'online', $4, $5, $6, $7, NULL, NOW())
+        VALUES ($1, $2, $3, 'online', $4, $5, $6, $7, NULL, NOW(), $8)
         ON CONFLICT (id)
         DO UPDATE SET
           name = EXCLUDED.name,
@@ -165,8 +175,9 @@ export class PostgresDevicesRepository implements DevicesRepository {
           connected_at = EXCLUDED.connected_at,
           last_seen_at = EXCLUDED.last_seen_at,
           disconnected_at = NULL,
-          updated_at = NOW()
-        RETURNING id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address
+          updated_at = NOW(),
+          user_id = COALESCE(agents.user_id, EXCLUDED.user_id)
+        RETURNING id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address, user_id
       `,
       [
         input.id,
@@ -176,10 +187,23 @@ export class PostgresDevicesRepository implements DevicesRepository {
         input.macAddress ?? null,
         input.connectedAt,
         input.lastSeenAt,
+        input.userId ?? null,
       ],
     );
 
     return mapAgentRow(result.rows[0]!);
+  }
+
+  async getAgentOwner(agentId: string): Promise<string | null | undefined> {
+    const result = await this.database.query<{ user_id: string | null }>(`SELECT user_id FROM agents WHERE id = $1`, [
+      agentId,
+    ]);
+    const row = result.rows[0];
+    return row ? row.user_id : undefined;
+  }
+
+  async setAgentOwner(agentId: string, userId: string): Promise<void> {
+    await this.database.query(`UPDATE agents SET user_id = $2, updated_at = NOW() WHERE id = $1`, [agentId, userId]);
   }
 
   async markHeartbeat(clientId: string, status: ConnectionStatus, sentAt: string): Promise<void> {
@@ -247,10 +271,10 @@ export class PostgresDevicesRepository implements DevicesRepository {
     return result.rows.map(mapDeviceRow);
   }
 
-  async listOnlineAgents(): Promise<AgentSummary[]> {
+  async listOnlineAgents(): Promise<OwnedAgentSummary[]> {
     const result = await this.database.query<AgentRow>(
       `
-        SELECT id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address
+        SELECT id, name, platform, status, connected_at, last_seen_at, supported_commands, mac_address, user_id
         FROM agents
         WHERE status = 'online'
         ORDER BY connected_at DESC
@@ -273,8 +297,9 @@ function mapDeviceRow(row: DeviceRow): DeviceSummary {
   };
 }
 
-function mapAgentRow(row: AgentRow): AgentSummary {
+function mapAgentRow(row: AgentRow): OwnedAgentSummary {
   return {
+    ownerId: row.user_id ?? null,
     id: row.id,
     name: row.name,
     platform: row.platform,

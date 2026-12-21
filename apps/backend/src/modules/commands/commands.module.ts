@@ -7,6 +7,7 @@ import type {
 import { ActivityModule } from "../activity/activity.module.js";
 import type { CommandResultRecord, CommandsRepository } from "./commands.repository.js";
 import { CommandDispatcher } from "./command-dispatcher.js";
+import { OPERATOR, ownerIdOf, type Principal } from "../auth/principal.js";
 
 export class CommandsModule {
   constructor(
@@ -62,7 +63,7 @@ export class CommandsModule {
     return true;
   }
 
-  async list(): Promise<CommandLogEntry[]> {
-    return this.repository.listRecent(this.limit);
+  async list(principal: Principal = OPERATOR): Promise<CommandLogEntry[]> {
+    return this.repository.listRecent(this.limit, ownerIdOf(principal));
   }
 }

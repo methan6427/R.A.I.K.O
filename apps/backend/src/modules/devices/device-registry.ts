@@ -3,10 +3,14 @@ import { AgentCommand, type AgentSummary, type ConnectionStatus, type DeviceSumm
 
 export interface ConnectedDevice extends DeviceSummary {
   socket: WebSocket;
+  /** Account the device signed in as; null for the shared operator token. Never sent to clients. */
+  ownerId: string | null;
 }
 
 export interface ConnectedAgent extends AgentSummary {
   socket: WebSocket;
+  /** Account that owns the PC; null when unclaimed. Never sent to clients. */
+  ownerId: string | null;
 }
 
 export interface UnregisteredClient {
@@ -25,12 +29,14 @@ export class DeviceRegistry {
     platform: string;
     kind: "mobile" | "desktop";
     socket: WebSocket;
+    ownerId?: string | null;
   }): ConnectedDevice {
     this.dropExistingSocket(device.id, "device");
 
     const now = new Date().toISOString();
     const connected: ConnectedDevice = {
       ...device,
+      ownerId: device.ownerId ?? null,
       status: "online",
       connectedAt: now,
       lastSeenAt: now,
@@ -46,12 +52,14 @@ export class DeviceRegistry {
     platform: string;
     socket: WebSocket;
     supportedCommands?: AgentCommand[];
+    ownerId?: string | null;
   }): ConnectedAgent {
     this.dropExistingSocket(agent.id, "agent");
 
     const now = new Date().toISOString();
     const connected: ConnectedAgent = {
       ...agent,
+      ownerId: agent.ownerId ?? null,
       status: "online",
       connectedAt: now,
       lastSeenAt: now,
@@ -108,6 +116,21 @@ export class DeviceRegistry {
     }
   }
 
+  /** The id a socket registered under, so it can only speak for itself. */
+  clientIdOf(socket: WebSocket): string | undefined {
+    for (const device of this.devices.values()) {
+      if (device.socket === socket) {
+        return device.id;
+      }
+    }
+    for (const agent of this.agents.values()) {
+      if (agent.socket === socket) {
+        return agent.id;
+      }
+    }
+    return undefined;
+  }
+
   getAgent(agentId: string): ConnectedAgent | undefined {
     return this.agents.get(agentId);
   }
@@ -117,10 +140,18 @@ export class DeviceRegistry {
   }
 
   listDevices(): DeviceSummary[] {
-    return Array.from(this.devices.values()).map(({ socket: _socket, ...device }) => ({ ...device }));
+    return this.listOwnedDevices().map(({ ownerId: _ownerId, ...device }) => device);
   }
 
   listAgents(): AgentSummary[] {
+    return this.listOwnedAgents().map(({ ownerId: _ownerId, ...agent }) => agent);
+  }
+
+  listOwnedDevices(): (DeviceSummary & { ownerId: string | null })[] {
+    return Array.from(this.devices.values()).map(({ socket: _socket, ...device }) => ({ ...device }));
+  }
+
+  listOwnedAgents(): (AgentSummary & { ownerId: string | null })[] {
     return Array.from(this.agents.values()).map(({ socket: _socket, ...agent }) => ({ ...agent }));
   }
 

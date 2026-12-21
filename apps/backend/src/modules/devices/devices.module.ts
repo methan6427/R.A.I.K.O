@@ -4,12 +4,17 @@ import {
 } from "@raiko/shared-types";
 import type {
   AgentRegisterPayload,
+  AgentSummary,
   ConnectionStatus,
   DeviceRegisterPayload,
+  DeviceSummary,
 } from "@raiko/shared-types";
 import { Logger } from "../../core/logger.js";
 import { DeviceRegistry } from "./device-registry.js";
 import type { DevicesRepository } from "./devices.repository.js";
+import { canAccess, OPERATOR, ownerIdOf, type Principal } from "../auth/principal.js";
+
+export type RegistrationResult = { ok: true } | { ok: false; message: string };
 
 export class DevicesModule {
   constructor(
@@ -25,19 +30,26 @@ export class DevicesModule {
     this.logger.info("Reconciled persisted connection state on startup", reconciliation);
   }
 
-  async registerDevice(payload: DeviceRegisterPayload, socket: WebSocket): Promise<void> {
+  async registerDevice(
+    payload: DeviceRegisterPayload,
+    socket: WebSocket,
+    principal: Principal = OPERATOR,
+  ): Promise<void> {
+    const ownerId = ownerIdOf(principal);
     this.registry.registerDevice({
       id: payload.deviceId,
       name: payload.name,
       platform: payload.platform,
       kind: payload.kind,
       socket,
+      ownerId: ownerId ?? null,
     });
 
     const now = new Date().toISOString();
     await this.repository.upsertDeviceConnection({
       id: payload.deviceId,
-      userId: this.defaultUserId,
+      // A phone belongs to whoever signed in on it last.
+      userId: ownerId ?? this.defaultUserId,
       name: payload.name,
       platform: payload.platform,
       kind: payload.kind,
@@ -46,7 +58,7 @@ export class DevicesModule {
     });
 
     // Auto-create companion agent for this device
-    await this.registerCompanionAgent(payload.deviceId, payload.name, payload.platform, now);
+    await this.registerCompanionAgent(payload.deviceId, payload.name, payload.platform, now, ownerId);
 
     this.logger.info("Device registered", {
       deviceId: payload.deviceId,
@@ -55,18 +67,26 @@ export class DevicesModule {
     });
   }
 
-  async registerAgent(payload: AgentRegisterPayload, socket: WebSocket): Promise<void> {
-    this.registry.registerAgent({
-      id: payload.agentId,
-      name: payload.name,
-      platform: payload.platform,
-      socket,
-      ...(payload.supportedCommands ? { supportedCommands: payload.supportedCommands } : {}),
-    });
+  async registerAgent(
+    payload: AgentRegisterPayload,
+    socket: WebSocket,
+    principal: Principal = OPERATOR,
+  ): Promise<RegistrationResult> {
+    const claimantId = ownerIdOf(principal);
+    if (claimantId) {
+      const currentOwner = await this.repository.getAgentOwner(payload.agentId);
+      if (currentOwner && currentOwner !== claimantId) {
+        this.logger.warn("Refused agent registration: the agent belongs to another account", {
+          agentId: payload.agentId,
+        });
+        return { ok: false, message: `Agent ${payload.agentId} belongs to another account.` };
+      }
+    }
 
     const now = new Date().toISOString();
-    await this.repository.upsertAgentConnection({
+    const stored = await this.repository.upsertAgentConnection({
       id: payload.agentId,
+      ...(claimantId ? { userId: claimantId } : {}),
       name: payload.name,
       platform: payload.platform,
       supportedCommands:
@@ -81,11 +101,39 @@ export class DevicesModule {
       ...(payload.macAddress ? { macAddress: payload.macAddress } : {}),
     });
 
+    this.registry.registerAgent({
+      id: payload.agentId,
+      name: payload.name,
+      platform: payload.platform,
+      socket,
+      ownerId: stored.ownerId,
+      ...(payload.supportedCommands ? { supportedCommands: payload.supportedCommands } : {}),
+    });
+
     this.logger.info("Agent registered", {
       agentId: payload.agentId,
       platform: payload.platform,
       macAddress: payload.macAddress,
+      owned: stored.ownerId !== null,
     });
+    return { ok: true };
+  }
+
+  /** Whether the principal may see and command this agent. Unknown agents are refused. */
+  async canAccessAgent(principal: Principal, agentId: string): Promise<boolean> {
+    if (principal.kind === "operator") {
+      return true;
+    }
+    return canAccess(principal, await this.agentOwner(agentId));
+  }
+
+  /** The account an agent belongs to; null when it has none or does not exist. */
+  async agentOwner(agentId: string): Promise<string | null> {
+    const connected = this.registry.getAgent(agentId);
+    if (connected) {
+      return connected.ownerId;
+    }
+    return (await this.repository.getAgentOwner(agentId)) ?? null;
   }
 
   async markHeartbeat(clientId: string, status: ConnectionStatus, sentAt: string): Promise<void> {
@@ -110,6 +158,7 @@ export class DevicesModule {
     deviceName: string,
     platform: string,
     now: string,
+    ownerId: string | undefined,
   ): Promise<void> {
     const companionAgentId = `${deviceId}-agent`;
     const companionAgentName = `${deviceName}-agent`;
@@ -127,6 +176,10 @@ export class DevicesModule {
       connectedAt: now,
       lastSeenAt: now,
     });
+    if (ownerId) {
+      // The companion follows its phone to whichever account signed in.
+      await this.repository.setAgentOwner(companionAgentId, ownerId);
+    }
 
     this.logger.info("Companion agent registered", {
       companionAgentId,
@@ -135,18 +188,23 @@ export class DevicesModule {
     });
   }
 
-  listDevices() {
-    return this.registry.listDevices();
+  listDevices(principal: Principal = OPERATOR): DeviceSummary[] {
+    return this.registry
+      .listOwnedDevices()
+      .filter((device) => canAccess(principal, device.ownerId))
+      .map(({ ownerId: _ownerId, ...device }) => device);
   }
 
-  async listAgents() {
-    const registryAgents = this.registry.listAgents();
+  async listAgents(principal: Principal = OPERATOR): Promise<AgentSummary[]> {
+    const registryAgents = this.registry.listOwnedAgents();
     const onlineAgents = await this.repository.listOnlineAgents();
 
     // Merge: prefer registry agents (connected), then add database agents not in registry
-    const agentIds = new Set(registryAgents.map(a => a.id));
-    const uniqueDatabaseAgents = onlineAgents.filter(a => !agentIds.has(a.id));
+    const agentIds = new Set(registryAgents.map((a) => a.id));
+    const uniqueDatabaseAgents = onlineAgents.filter((a) => !agentIds.has(a.id));
 
-    return [...registryAgents, ...uniqueDatabaseAgents];
+    return [...registryAgents, ...uniqueDatabaseAgents]
+      .filter((agent) => canAccess(principal, agent.ownerId))
+      .map(({ ownerId: _ownerId, ...agent }) => agent);
   }
 }

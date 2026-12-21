@@ -29,7 +29,8 @@ export interface CommandsRepository {
   storePending(command: PendingCommandRecord): Promise<void>;
   recordFailure(result: CommandResultRecord): Promise<void>;
   recordResult(result: CommandResultPayload): Promise<boolean>;
-  listRecent(limit: number): Promise<CommandLogEntry[]>;
+  /** With ownerId, only commands sent to that account's agents. */
+  listRecent(limit: number, ownerId?: string): Promise<CommandLogEntry[]>;
 }
 
 interface CommandLogRow extends QueryResultRow {
@@ -90,7 +91,7 @@ export class PostgresCommandsRepository implements CommandsRepository {
     return this.applyCommandResult(result);
   }
 
-  async listRecent(limit: number): Promise<CommandLogEntry[]> {
+  async listRecent(limit: number, ownerId?: string): Promise<CommandLogEntry[]> {
     const result = await this.database.query<CommandLogRow>(
       `
         SELECT
@@ -106,10 +107,11 @@ export class PostgresCommandsRepository implements CommandsRepository {
         FROM commands
         LEFT JOIN command_results
           ON command_results.command_id = commands.command_id
+        ${ownerId ? "JOIN agents ON agents.id = commands.target_agent_id AND agents.user_id = $2" : ""}
         ORDER BY commands.created_at DESC
         LIMIT $1
       `,
-      [limit],
+      ownerId ? [limit, ownerId] : [limit],
     );
 
     return result.rows.map((row) => ({
