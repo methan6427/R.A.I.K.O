@@ -245,7 +245,7 @@
           "id": "SP03-C06",
           "repo": "raiko",
           "area": "ci",
-          "status": "planned",
+          "status": "done",
           "title": "CD: main publishes a GitHub release with the APK and the agent, signed with one fixed key",
           "tests": "release.test.mjs: the version is read from package.json and must match the app, the notes file must exist, a released version is refused."
         },

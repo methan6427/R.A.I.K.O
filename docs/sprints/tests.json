@@ -39,6 +39,12 @@
         "file": "scripts/test/merge.test.mjs",
         "name": "the pipeline brings adam onto test"
       }
+    ],
+    "SP03-C06": [
+      {
+        "file": "scripts/test/release.test.mjs",
+        "name": "a push to main releases only a new, finished, written-up version"
+      }
     ]
   }
 }
