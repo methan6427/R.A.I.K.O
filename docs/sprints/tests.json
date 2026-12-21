@@ -27,6 +27,12 @@
         "file": "scripts/test/hooks.test.mjs",
         "name": "the pre-push hook keeps shared branches to the pipeline"
       }
+    ],
+    "SP03-C04": [
+      {
+        "file": "scripts/test/workflows.test.mjs",
+        "name": "CI keeps the contract branch protection relies on"
+      }
     ]
   }
 }

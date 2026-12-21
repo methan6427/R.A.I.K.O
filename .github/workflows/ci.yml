@@ -1,0 +1,198 @@
+name: CI
+
+# The one definition of "check" and "build". It runs:
+#   - on every PR into test / review / main (the job names "check" and "build" are
+#     what branch protection requires, so do not rename them);
+#   - from pipeline.yml, on the merge of adam into test, before that merge is pushed;
+#   - from cd.yml, on every push to main, before the release is built.
+# Do NOT add paths-ignore: a skipped required workflow leaves the PR blocked forever.
+on:
+  pull_request:
+    branches: [test, review, main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      base-sha:
+        description: If set, check the merge of head-sha into this commit instead of the triggering commit
+        type: string
+        default: ""
+      head-sha:
+        type: string
+        default: ""
+      message:
+        type: string
+        default: ""
+
+# A newer push to the same PR/branch cancels the older, now-useless run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Pinned on purpose: `dart format` output changes between Flutter versions.
+  # Bump ci.yml and cd.yml together.
+  FLUTTER_VERSION: "3.44.1"
+  JAVA_VERSION: "17"
+  NODE_VERSION: "22"
+  # Every Flutter package in the repo, dependencies first. workflows.test.mjs fails
+  # when a pubspec.yaml is added and not listed here.
+  FLUTTER_PACKAGES: "packages/shared_theme packages/raiko_ui apps/desktop apps/mobile"
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Full history: the sprint check reads every commit subject.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - if: inputs.base-sha != ''
+        uses: ./.github/actions/merge-into
+        with:
+          base-sha: ${{ inputs.base-sha }}
+          head-sha: ${{ inputs.head-sha }}
+          message: ${{ inputs.message }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Backend and agent tests
+        run: npm test
+
+      - name: Tooling tests
+        run: npm run test:tooling
+
+      # Unknown IDs, done commits without tests, stale SPRINTS.md / tests.json.
+      - name: Sprint plan
+        run: npm run sprints:check
+
+      - name: Standalone agent parses
+        run: node --check tools/standalone-agent.mjs
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter --version
+
+      - name: Flutter packages
+        run: |
+          status=0
+          for pkg in $FLUTTER_PACKAGES; do
+            echo "::group::$pkg"
+            (
+              set -e
+              cd "$pkg"
+              flutter pub get
+              # Warning only until SP04-C08 formats the code base once.
+              if ! dart format --output=none --set-exit-if-changed lib test > /dev/null; then
+                echo "::warning title=$pkg::dart format would change files (blocking from SP04-C08)"
+              fi
+              # Errors and warnings fail the build. Info-level lints do not (yet).
+              flutter analyze --no-fatal-infos
+              if [ -d test ] && [ -n "$(find test -name '*_test.dart' -print -quit)" ]; then
+                flutter test
+              else
+                echo "::warning title=$pkg::no tests found in test/"
+              fi
+            ) || { echo "::error title=$pkg::analyze or tests failed"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status
+
+  build:
+    name: build
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.base-sha == '' && 1 || 0 }}
+
+      - if: inputs.base-sha != ''
+        uses: ./.github/actions/merge-into
+        with:
+          base-sha: ${{ inputs.base-sha }}
+          head-sha: ${{ inputs.head-sha }}
+          message: ${{ inputs.message }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build debug APK
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter build apk --debug
+
+      # The APK to install for the manual test on review, kept 3 days: the free plan holds
+      # 500 MB of artifacts. Nothing later needs it, so a full quota only warns.
+      - name: Upload APK
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiko-debug-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  # The Windows agent is packaged with pkg, which is only trusted on Windows itself.
+  agent:
+    name: agent
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.base-sha == '' && 1 || 0 }}
+
+      - if: inputs.base-sha != ''
+        uses: ./.github/actions/merge-into
+        with:
+          base-sha: ${{ inputs.base-sha }}
+          head-sha: ${{ inputs.head-sha }}
+          message: ${{ inputs.message }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+
+      - name: Bundle raiko-agent.exe
+        working-directory: tools
+        run: |
+          npm ci
+          npm run bundle
+
+      - name: Upload agent
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: raiko-agent-exe
+          path: tools/dist/raiko-agent.exe
+          if-no-files-found: error
+          retention-days: 3

@@ -229,7 +229,7 @@
           "id": "SP03-C04",
           "repo": "raiko",
           "area": "ci",
-          "status": "planned",
+          "status": "done",
           "title": "CI: check (Node build and tests, sprint registry, Flutter analyze and tests) and build (debug APK, agent exe)",
           "tests": "workflows.test.mjs: jobs are named check and build, no paths-ignore, tool versions pinned, every Dart package is checked."
         },
