@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_theme/shared_theme.dart';
 
 class RaikoStatusBadge extends StatelessWidget {
   const RaikoStatusBadge({

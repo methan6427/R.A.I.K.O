@@ -6,7 +6,9 @@ import 'voice_models.dart';
 class RaikoIntentParser {
   late String _backendUrl;
   late String _authToken;
-  late HttpClient _httpClient;
+  // Null until initialize(): dispose() may run first (the engine is torn down
+  // before the backend URL is known), and must not throw then.
+  HttpClient? _httpClient;
 
   Future<void> initialize(String backendUrl, String authToken) async {
     try {
@@ -26,10 +28,14 @@ class RaikoIntentParser {
     String userName,
   ) async {
     try {
+      final client = _httpClient;
+      if (client == null) {
+        throw StateError('initialize() was not called');
+      }
       // Construct URL - ensure proper formatting for resolve()
       final baseUrl = _backendUrl.endsWith('/') ? _backendUrl : '$_backendUrl/';
       final uri = Uri.parse(baseUrl).resolve('api/intent-parse');
-      final request = await _httpClient.postUrl(uri);
+      final request = await client.postUrl(uri);
       request.headers.set('Content-Type', 'application/json');
       request.headers.set('x-raiko-token', _authToken);
 
@@ -62,6 +68,7 @@ class RaikoIntentParser {
   }
 
   Future<void> dispose() async {
-    _httpClient.close();
+    _httpClient?.close();
+    _httpClient = null;
   }
 }
