@@ -18,3 +18,7 @@ dist/ linguist-vendored
 *.tsx linguist-language=TypeScript
 *.js linguist-language=JavaScript
 *.jsx linguist-language=JavaScript
+
+# Hooks and shell scripts run under sh, on Windows too: keep them LF.
+.githooks/* text eol=lf
+*.sh text eol=lf

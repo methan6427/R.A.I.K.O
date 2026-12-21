@@ -17,6 +17,16 @@
         "file": "scripts/test/sprints.test.mjs",
         "name": "tests are tied to the plan by their tag"
       }
+    ],
+    "SP03-C03": [
+      {
+        "file": "scripts/test/hooks.test.mjs",
+        "name": "the commit-msg hook refuses attribution"
+      },
+      {
+        "file": "scripts/test/hooks.test.mjs",
+        "name": "the pre-push hook keeps shared branches to the pipeline"
+      }
     ]
   }
 }

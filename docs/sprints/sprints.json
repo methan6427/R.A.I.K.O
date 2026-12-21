@@ -221,7 +221,7 @@
           "id": "SP03-C03",
           "repo": "raiko",
           "area": "tooling",
-          "status": "planned",
+          "status": "done",
           "title": "Repo rules in AGENTS.md, with git hooks that refuse attribution and pushes to main, test and review",
           "tests": "hooks.test.mjs: commit-msg refuses Co-authored-by and AI mentions and accepts a plain message; pre-push refuses main, test and review and lets adam through."
         },

@@ -9,7 +9,7 @@ and its tests start their name with the ID in brackets (`[SP03-C02] ...`).
 |---|---|---|---|---|
 | [SP01](#sp01) | 0.1.0 | Foundation | done | 8/8 |
 | [SP02](#sp02) | 0.2.1 | Voice and remote power | done | 11/11 |
-| [SP03](#sp03) | 0.3.0 | Pipeline and sprint tracking | in progress | 2/8 |
+| [SP03](#sp03) | 0.3.0 | Pipeline and sprint tracking | in progress | 3/8 |
 | [SP04](#sp04) | 0.4.0 | Accounts | planned | 0/8 |
 | [SP05](#sp05) | 0.5.0 | Always online | planned | 0/5 |
 | [SP06](#sp06) | 0.6.0 | Updates | planned | 0/5 |
@@ -63,7 +63,7 @@ Every push to adam is checked and promoted to test and review; main publishes a 
 |---|---|---|---|---|---|
 | SP03-C01 | mobile | done | Fix the voice teardown crash and the analyzer warning that fail the checks | intent_parser_test.dart: dispose before and after initialize is safe, parse before initialize fails clearly; the dashboard widget test passes again. | 1 |
 | SP03-C02 | tooling | done | Sprint plan, SPRINTS.md and a registry that ties commits and tests to it | sprints.test.mjs: IDs and versions (sprint N is 0.N.x), statuses agree, tags and commit subjects must be in the plan, done work needs a tagged test, rendering is stable. | 2 |
-| SP03-C03 | tooling | planned | Repo rules in AGENTS.md, with git hooks that refuse attribution and pushes to main, test and review | hooks.test.mjs: commit-msg refuses Co-authored-by and AI mentions and accepts a plain message; pre-push refuses main, test and review and lets adam through. | 0 |
+| SP03-C03 | tooling | done | Repo rules in AGENTS.md, with git hooks that refuse attribution and pushes to main, test and review | hooks.test.mjs: commit-msg refuses Co-authored-by and AI mentions and accepts a plain message; pre-push refuses main, test and review and lets adam through. | 2 |
 | SP03-C04 | ci | planned | CI: check (Node build and tests, sprint registry, Flutter analyze and tests) and build (debug APK, agent exe) | workflows.test.mjs: jobs are named check and build, no paths-ignore, tool versions pinned, every Dart package is checked. | 0 |
 | SP03-C05 | ci | planned | Pipeline: a push to adam is merged into test, checked, then test and review move together | merge.test.mjs on throwaway repos: up-to-date, fast-forward, a merge commit with a pinned author and the same SHA twice, a conflict that lists its files. | 0 |
 | SP03-C06 | ci | planned | CD: main publishes a GitHub release with the APK and the agent, signed with one fixed key | release.test.mjs: the version is read from package.json and must match the app, the notes file must exist, a released version is refused. | 0 |
