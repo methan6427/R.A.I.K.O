@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import tls from "node:tls";
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from "pg";
 import type { DatabaseSslMode } from "../config/env.js";
 import { Logger } from "../core/logger.js";
@@ -38,8 +39,29 @@ interface MigrationRecordRow extends QueryResultRow {
 
 interface MigrationDefinition {
   readonly filename: string;
+  /** Checksum of the file with LF line endings: what new history rows record. */
   readonly checksum: string;
+  /** Checksums an applied row may hold for the same file: LF, CRLF and the bytes on disk. */
+  readonly acceptedChecksums: ReadonlySet<string>;
   readonly sql: string;
+}
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/**
+ * Git turns line endings into CRLF on Windows checkouts, so the same migration
+ * hashes differently on each machine. History written from either kind of
+ * checkout still matches; any change to the SQL itself still does not.
+ */
+export function migrationChecksums(sql: string): { checksum: string; accepted: Set<string> } {
+  const lf = sql.replace(/\r\n/g, "\n");
+  const checksum = sha256(lf);
+  return {
+    checksum,
+    accepted: new Set([checksum, sha256(lf.replace(/\n/g, "\r\n")), sha256(sql)]),
+  };
 }
 
 export class PostgresDatabase implements TransactionalDatabaseClient {
@@ -153,7 +175,7 @@ export class PostgresDatabase implements TransactionalDatabaseClient {
         return true;
       }
 
-      if (appliedMigration !== migration.checksum) {
+      if (!migration.acceptedChecksums.has(appliedMigration)) {
         throw new Error(
           `Checksum mismatch for applied migration ${migration.filename}. ` +
             "Refuse to continue because the migration history is no longer trustworthy.",
@@ -199,11 +221,13 @@ export class PostgresDatabase implements TransactionalDatabaseClient {
       migrationFiles.map(async (filename) => {
         const absolutePath = path.join(this.migrationsDir, filename);
         const sql = await fs.readFile(absolutePath, "utf8");
+        const { checksum, accepted } = migrationChecksums(sql);
 
         return {
           filename,
           sql,
-          checksum: createHash("sha256").update(sql).digest("hex"),
+          checksum,
+          acceptedChecksums: accepted,
         } satisfies MigrationDefinition;
       }),
     );
@@ -214,6 +238,7 @@ export function createPostgresDatabase(
   config: {
     url: string;
     sslMode: DatabaseSslMode;
+    sslCa?: string;
   },
   logger: Logger,
   options: PostgresDatabaseOptions = {},
@@ -222,12 +247,7 @@ export function createPostgresDatabase(
     options.pool ??
     new Pool({
       connectionString: config.url,
-      ssl:
-        config.sslMode === "require"
-          ? {
-              rejectUnauthorized: true,
-            }
-          : undefined,
+      ssl: databaseSslOptions(config),
     });
 
   return new PostgresDatabase(
@@ -236,6 +256,23 @@ export function createPostgresDatabase(
     options.pool === undefined,
     options.migrationsDir,
   );
+}
+
+/**
+ * TLS for the pool. Certificates are always verified; a CA such as Supabase's
+ * root is added to Node's own list rather than replacing the check.
+ */
+export function databaseSslOptions(config: {
+  sslMode: DatabaseSslMode;
+  sslCa?: string;
+}): { rejectUnauthorized: true; ca?: string[] } | undefined {
+  if (config.sslMode !== "require") {
+    return undefined;
+  }
+
+  return config.sslCa
+    ? { rejectUnauthorized: true, ca: [...tls.rootCertificates, config.sslCa] }
+    : { rejectUnauthorized: true };
 }
 
 function resolveDefaultMigrationsDir(): string {

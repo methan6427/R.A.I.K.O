@@ -95,7 +95,7 @@ The backend runs on Supabase Postgres and a free host that keeps WebSockets open
 
 | ID | Area | Status | Work | Tests | Tagged tests |
 |---|---|---|---|---|---|
-| SP05-C01 | backend | planned | Supabase Postgres: SSL required, pooler URL, migrations on first boot | The backend boots against a TLS Postgres, runs migrations once, and refuses to start without TLS when required. | 0 |
+| SP05-C01 | backend | planned | Supabase Postgres: SSL required, pooler URL, migrations on first boot | The backend boots against a TLS Postgres, runs migrations once, and refuses to start without TLS when required. | 8 |
 | SP05-C02 | ops | planned | A free, always-on host that keeps WebSockets open (no Fly.io), with the choice written down | Health check green; an agent stays connected for 24 hours; a restart reconnects every agent within a minute. | 0 |
 | SP05-C03 | ci | planned | The backend deploys from main once CD has passed | release.test.mjs: deploy runs only after the release job; a failed deploy leaves the old version serving. | 0 |
 | SP05-C04 | mobile | planned | Apps and agent point at the hosted backend, with a server setting and a connection test | Widget test: a wrong URL shows why it failed; a right one shows connected. | 0 |

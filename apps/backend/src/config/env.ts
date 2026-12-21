@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
@@ -18,6 +19,8 @@ export interface BackendConfig {
   database: {
     url: string;
     sslMode: DatabaseSslMode;
+    /** PEM of a CA to trust on top of Node's own list, e.g. Supabase's root. */
+    sslCa?: string;
   };
   bootstrapUser: {
     id: string;
@@ -64,6 +67,31 @@ function parseDatabaseSslMode(value: string | undefined): DatabaseSslMode {
   }
 
   return "disable";
+}
+
+/**
+ * Reads RAIKO_DATABASE_SSL_CA_FILE, resolved from the backend folder. Missing
+ * or unreadable files stop the backend: falling back to no CA would only fail
+ * later, and turning verification off is never the answer.
+ */
+export function readDatabaseSslCa(file: string | undefined, appRoot: string): string | undefined {
+  if (!file) {
+    return undefined;
+  }
+
+  const absolutePath = path.resolve(appRoot, file);
+  let pem: string;
+  try {
+    pem = fs.readFileSync(absolutePath, "utf8");
+  } catch {
+    throw new Error(`RAIKO_DATABASE_SSL_CA_FILE points at ${absolutePath}, which cannot be read.`);
+  }
+
+  if (!pem.includes("-----BEGIN CERTIFICATE-----")) {
+    throw new Error(`RAIKO_DATABASE_SSL_CA_FILE points at ${absolutePath}, which is not a PEM certificate.`);
+  }
+
+  return pem;
 }
 
 function parseLogLevel(value: string | undefined, environment: BackendEnvironment): LogLevel {
@@ -125,6 +153,7 @@ export function loadConfig(): BackendConfig {
   const piperBinary = process.platform === "win32" ? "piper.exe" : "piper";
   const piperPath = process.env.RAIKO_PIPER_PATH ?? path.join(appRoot, "piper", piperBinary);
   const voicesDir = process.env.RAIKO_VOICES_DIR ?? path.join(appRoot, "piper", "voices");
+  const sslCa = readDatabaseSslCa(process.env.RAIKO_DATABASE_SSL_CA_FILE, appRoot);
 
   return {
     environment,
@@ -137,6 +166,7 @@ export function loadConfig(): BackendConfig {
     database: {
       url: readRequired("RAIKO_DATABASE_URL"),
       sslMode: parseDatabaseSslMode(process.env.RAIKO_DATABASE_SSL_MODE),
+      ...(sslCa ? { sslCa } : {}),
     },
     bootstrapUser: {
       id: process.env.RAIKO_BOOTSTRAP_USER_ID ?? "operator-admin",

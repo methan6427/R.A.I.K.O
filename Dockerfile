@@ -44,6 +44,7 @@ COPY --from=build /app/packages/shared_types/dist ./packages/shared_types/dist
 COPY --from=build /app/apps/backend/package.json ./apps/backend/
 COPY --from=build /app/apps/backend/dist ./apps/backend/dist
 COPY --from=build /app/apps/backend/migrations ./apps/backend/migrations
+COPY --from=build /app/apps/backend/certs ./apps/backend/certs
 COPY --from=build /app/apps/agent-windows/package.json ./apps/agent-windows/
 
 # Production-only install. Workspace symlinks resolve shared_types/dist.

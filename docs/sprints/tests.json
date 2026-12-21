@@ -69,6 +69,40 @@
         "file": "scripts/test/versions.test.mjs",
         "name": "one version in every package and app"
       }
+    ],
+    "SP05-C01": [
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "the same migration matches with LF or CRLF line endings, an edit does not"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "history written from a Linux checkout is trusted by a Windows checkout"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "history written from a Windows checkout is trusted by a Linux checkout"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "an applied migration whose SQL changed still stops the backend"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "a new migration runs once and records the LF checksum"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "TLS is off when disabled and always verifies certificates when required"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "a configured CA is trusted on top of Node's own list, not instead of it"
+      },
+      {
+        "file": "apps/backend/src/database/database.test.ts",
+        "name": "the shipped Supabase CA is the 2021 root, and a bad CA file stops startup"
+      }
     ]
   }
 }
