@@ -80,7 +80,7 @@ Each person signs up, verifies their email and sees only their own PCs. The code
 |---|---|---|---|---|---|
 | SP04-C01 | backend | planned | Migrations 0003 to 0006: user credentials, API keys, email verification tokens, agent owners | Migrations run on an empty database and on a 0.3 database; running them twice changes nothing. | 3 |
 | SP04-C02 | backend | planned | Password hashing, JWT and API-key helpers, and the auth middleware | Hashes verify and differ per user; expired, tampered and missing tokens are refused; an API key only reaches its own agent. | 4 |
-| SP04-C03 | backend | planned | Sign up, log in and verify email (Gmail SMTP from env, never in code) | Sign up, verify and log in end to end with a fake mailer; a used or expired link is refused; login is rate limited. | 0 |
+| SP04-C03 | backend | planned | Sign up, log in and verify email (Gmail SMTP from env, never in code) | Sign up, verify and log in end to end with a fake mailer; a used or expired link is refused; login is rate limited. | 5 |
 | SP04-C04 | backend | planned | Devices and agent registration belong to their owner | A user lists and commands only their own agents; another user's agent ID returns 404; heartbeats keep the owner. | 0 |
 | SP04-C05 | mobile | planned | Sign in and sign up screens, token in secure storage, signed-out start | Widget tests: the form validates, errors show, a stored token skips sign-in, signing out clears it. | 0 |
 | SP04-C06 | agent | planned | Claim a PC by QR code: the agent shows a code, the phone scans it | A claim code works once and expires; the scanned PC appears in the user's list. | 0 |

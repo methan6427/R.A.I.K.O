@@ -7,12 +7,14 @@ import { createPostgresDatabase, type PostgresDatabase } from "../database/datab
 import { registerRoutes } from "./routes.js";
 import { attachWebSocketGateway } from "./websocket-gateway.js";
 import { ModuleContainer } from "./module-container.js";
+import { createGmailMailer, type Mailer } from "../utils/email.js";
 
 export async function createApp(
   config: BackendConfig,
   dependencies: {
     logger?: Logger;
     database?: PostgresDatabase;
+    mailer?: Mailer;
   } = {},
 ) {
   const logger = dependencies.logger ?? createLogger("backend", config.logLevel);
@@ -31,13 +33,15 @@ export async function createApp(
     // Health checks (Docker, Coolify, uptime monitors) and the WebSocket upgrade
     // path must never be limited.
     allowList: (request: FastifyRequest) => request.url === "/health" || request.url.startsWith("/ws"),
+    keyGenerator: (request) => request.ip,
   });
 
   await database.ensureReady({
     runMigrations: config.runMigrations,
   });
   const modules = await ModuleContainer.create(config, { database, logger });
-  await registerRoutes(app, modules);
+  const mailer = dependencies.mailer ?? createGmailMailer(logger.child("mailer"));
+  await registerRoutes(app, modules, database, mailer);
 
   if (!dependencies.database) {
     app.addHook("onClose", async () => {

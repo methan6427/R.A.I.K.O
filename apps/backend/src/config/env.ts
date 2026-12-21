@@ -148,6 +148,10 @@ export function loadConfig(): BackendConfig {
 
   const environment = parseEnvironment(process.env.NODE_ENV);
   const authToken = process.env.NODE_ENV === "production" ? readOptional(process.env.RAIKO_AUTH_TOKEN) : undefined;
+  if (environment === "production") {
+    // Sign-in tokens are signed with it: fail at boot, not at the first login.
+    readRequired("JWT_SECRET");
+  }
 
   const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
   const piperBinary = process.platform === "win32" ? "piper.exe" : "piper";

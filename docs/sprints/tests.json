@@ -102,6 +102,28 @@
         "name": "an API key resolves only to its own user, and a revoked key is refused"
       }
     ],
+    "SP04-C03": [
+      {
+        "file": "apps/backend/src/modules/auth/auth-routes.test.ts",
+        "name": "sign up, verify by email link, then log in and read /auth/me"
+      },
+      {
+        "file": "apps/backend/src/modules/auth/auth-routes.test.ts",
+        "name": "sign-up input is checked and an email can only register once"
+      },
+      {
+        "file": "apps/backend/src/modules/auth/auth-routes.test.ts",
+        "name": "a used, expired or unknown verification link is refused"
+      },
+      {
+        "file": "apps/backend/src/modules/auth/auth-routes.test.ts",
+        "name": "a wrong password, unknown email or missing password gets no hint"
+      },
+      {
+        "file": "apps/backend/src/modules/auth/auth-routes.test.ts",
+        "name": "login is rate limited per address"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

@@ -2,8 +2,17 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { CommandSendPayload } from "@raiko/shared-types";
 import { createReadStream, unlinkSync } from "fs";
 import type { ModuleContainer } from "./module-container.js";
+import type { PostgresDatabase } from "../database/database.js";
+import { registerAuthRoutes } from "../modules/auth/auth-routes.js";
+import type { Mailer } from "../utils/email.js";
 
-export async function registerRoutes(app: FastifyInstance, modules: ModuleContainer): Promise<void> {
+export async function registerRoutes(
+  app: FastifyInstance,
+  modules: ModuleContainer,
+  database: PostgresDatabase,
+  mailer: Mailer,
+): Promise<void> {
+  await registerAuthRoutes(app, database, mailer);
   app.get("/health", async () => ({
     status: "ok",
     uptime: process.uptime(),
