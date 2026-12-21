@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { TARGETS, pkgArgs, targetFromArgs } from './agent-targets.mjs';
 import { serverAddress } from './server-address.mjs';
+import { hideConsole } from './windows-exe.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = join(HERE, 'dist');
@@ -53,5 +54,6 @@ const pkgEntry = require.resolve('@yao-pkg/pkg/lib-es5/bin.js');
 console.log(`[build] Producing the ${TARGET} binary with pkg ->`, EXE);
 execFileSync(process.execPath, [pkgEntry, ...pkgArgs(TARGET, BUNDLE, EXE)], { stdio: 'inherit' });
 if (TARGET === 'linux') chmodSync(EXE, 0o755);
+else hideConsole(EXE);
 
 console.log('[build] Done. Start it and scan the code it shows.');

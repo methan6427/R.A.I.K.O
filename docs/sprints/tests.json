@@ -406,6 +406,28 @@
         "name": "without a camera, a PC is added by typing its code"
       }
     ],
+    "SP04-C13": [
+      {
+        "file": "scripts/test/agent-install.test.mjs",
+        "name": "${path.basename(file)}"
+      },
+      {
+        "file": "scripts/test/agent-install.test.mjs",
+        "name": "the Linux package"
+      },
+      {
+        "file": "scripts/test/agent-install.test.mjs",
+        "name": "starting at sign-in is a choice, off by default"
+      },
+      {
+        "file": "scripts/test/agent-install.test.mjs",
+        "name": "the Windows agent opens no console window"
+      },
+      {
+        "file": "scripts/test/agent-install.test.mjs",
+        "name": "CI and releases"
+      }
+    ],
     "SP05-C01": [
       {
         "file": "apps/backend/src/database/database.test.ts",

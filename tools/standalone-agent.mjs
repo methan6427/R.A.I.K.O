@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import qrcode from 'qrcode-terminal';
 import { createAgent } from './agent.mjs';
 import { startAgentPage } from './agent-page.mjs';
+import { openAutostart } from './autostart.mjs';
 import { openJournal } from './command-journal.mjs';
 import { claimQrPayload } from './claim.mjs';
 import { openSecrets, secretBox } from './pc-secrets.mjs';
@@ -123,6 +124,24 @@ async function main() {
     },
   });
 
+  // Only the installed program can start with the PC; run from source, the switch is hidden.
+  const autostart = process.pkg
+    ? openAutostart({ platform: PLATFORM, exe: process.execPath, env: process.env, home: homedir() })
+    : null;
+  let startsWithPc = null;
+  const checkAutostart = async () => {
+    try {
+      startsWithPc = (await autostart?.isOn()) ?? null;
+    } catch (error) {
+      warn(`Could not tell whether RAIKO starts with this PC: ${error.message}`);
+    }
+  };
+  async function startWithPc({ on }) {
+    await autostart?.set(on === true);
+    await checkAutostart();
+    return { startsWithPc };
+  }
+
   function quit() {
     agent.stop();
     rmSync(PAGE_FILE, { force: true });
@@ -136,7 +155,11 @@ async function main() {
 
   // The agent works without its page, so a problem with it must not stop the PC's control.
   try {
-    const page = await startAgentPage({ getState: () => ({ name, ...state }), actions: { quit } });
+    await checkAutostart();
+    const page = await startAgentPage({
+      getState: () => ({ name, startsWithPc, ...state }),
+      actions: { quit, 'start-with-pc': startWithPc },
+    });
     mkdirSync(DATA_DIR, { recursive: true });
     writeFileSync(PAGE_FILE, JSON.stringify({ url: page.url }), { mode: 0o600 });
     if (!BACKGROUND) await openInBrowser(page.url, PLATFORM);

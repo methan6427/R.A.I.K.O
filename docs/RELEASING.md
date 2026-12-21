@@ -9,11 +9,18 @@ is a release. It is when:
 3. `docs/releases/v<version>.md` exists, and
 4. no tag `v<version>` exists yet.
 
-It then publishes the GitHub release `v<version>` with three files:
+It then publishes the GitHub release `v<version>` with six files. The first four are what people download:
 
 - `raiko-v<version>.apk`: the phone app, signed with the release key;
-- `raiko-agent-v<version>.exe`: the Windows agent;
-- `raiko-agent-linux-v<version>`: the Linux agent (x64).
+- `raiko-desktop-setup-v<version>.exe`: installs the desktop app;
+- `raiko-agent-setup-v<version>.exe`: installs the Windows agent;
+- `raiko-agent-v<version>.deb`: installs the Linux agent (x64: Mint, Ubuntu, Debian);
+- `raiko-agent-v<version>.exe` and `raiko-agent-linux-v<version>`: the agents without an
+  installer. The Windows one is what the agent downloads to update itself (SP06-C04).
+
+Every build has the server's address in it, from the repository variable `RAIKO_SERVER_URL`
+(an `https://` address). Without it the release stops. The installers are not code-signed, so
+Windows SmartScreen warns until someone chooses More info -> Run anyway.
 
 ## The release key (once)
 

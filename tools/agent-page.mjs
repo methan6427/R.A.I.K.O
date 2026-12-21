@@ -95,6 +95,9 @@ const PAGE = `<!doctype html>
   .qr svg { display: block; width: 100%; height: auto; }
   .code { color: #f4f7fb; font: 600 20px/1.4 Consolas, "Ubuntu Mono", monospace; letter-spacing: 1px; user-select: all; }
   footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #243250; display: grid; gap: 12px; justify-items: start; }
+  label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #55e6ff; }
+  .problem { color: #ffb4a9; }
   button { font: inherit; color: #f4f7fb; background: transparent; border: 1px solid #34507d; border-radius: 8px;
     padding: 8px 14px; cursor: pointer; }
   button:hover { background: #18233c; }
@@ -113,6 +116,8 @@ const PAGE = `<!doctype html>
     <p>No camera? Type this code: <span class="code" id="code"></span></p>
   </div>
   <footer id="footer">
+    <label id="startup" hidden><input id="startup-on" type="checkbox"> Start RAIKO when I sign in to this PC</label>
+    <p class="problem" id="startup-problem" role="alert" hidden></p>
     <button id="quit" type="button">Stop RAIKO</button>
   </footer>
 </main>
@@ -127,6 +132,7 @@ const PAGE = `<!doctype html>
   };
   let shownCode = '';
   let stopped = false;
+  let saving = false;
 
   function show(state) {
     const [title, text] = TEXT[state.phase] || TEXT.connecting;
@@ -136,6 +142,8 @@ const PAGE = `<!doctype html>
     if (state.name) $('name').textContent = state.name;
     $('add').hidden = state.phase !== 'add';
     $('footer').hidden = state.phase === 'stopped';
+    $('startup').hidden = typeof state.startsWithPc !== 'boolean';
+    if (!saving) $('startup-on').checked = state.startsWithPc === true;
     if (state.code && state.code !== shownCode) {
       shownCode = state.code;
       $('qr').innerHTML = state.qr;
@@ -153,6 +161,19 @@ const PAGE = `<!doctype html>
     setTimeout(poll, 1500);
   }
 
+  $('startup-on').onchange = async () => {
+    saving = true;
+    const on = $('startup-on').checked;
+    let saved = false;
+    try {
+      const answer = await fetch('start-with-pc', { method: 'POST', body: JSON.stringify({ on }) });
+      saved = answer.ok && (await answer.json()).startsWithPc === on;
+    } catch { /* shown below */ }
+    saving = false;
+    if (!saved) $('startup-on').checked = !on;
+    $('startup-problem').hidden = saved;
+    $('startup-problem').textContent = saved ? '' : 'This PC did not save that. Try again.';
+  };
   $('quit').onclick = async () => {
     stopped = true;
     try { await fetch('quit', { method: 'POST' }); } catch { /* it is gone, as asked */ }

@@ -76,7 +76,8 @@ carries what they need.
 |---|---|---|
 | `raiko-v<version>.apk` | `cd.yml` job `apk`, signed with the pinned key | the phone app (SP06-C01..C03) |
 | `raiko-agent-v<version>.exe` | `cd.yml` job `agent` | the Windows agent itself (SP06-C04) |
-| desktop installer | added to `cd.yml` in SP06-C05 | the desktop app offers it (SP06-C05) |
+| `raiko-desktop-setup-v<version>.exe` | `cd.yml` job `desktop` | the desktop app offers it (SP06-C05) |
+| `raiko-agent-setup-v<version>.exe`, `raiko-agent-v<version>.deb` | `cd.yml` jobs `agent` and `agent-linux` | first installs only |
 | `SHA256SUMS` | added to `cd.yml` in SP06-C04 | the agent checks its download against it |
 
 ### Phone app (`apps/mobile`, SP06-C01..C03)
@@ -103,8 +104,8 @@ The agent runs unattended, so it updates without asking:
 4. If the new exe does not report healthy to the backend within 60 s, the launcher puts
    `raiko-agent.old.exe` back. That is the rollback.
 
-Autostart stays off (see `AGENTS.md`). The updater only replaces the exe; it never registers a
-scheduled task or a Startup shortcut.
+Starting at sign-in is the person's choice: a switch on the agent's page, off until they turn it
+on. The installers and the updater never touch it. The updater only replaces the exe.
 
 ### Desktop app (`apps/desktop`, SP06-C05)
 

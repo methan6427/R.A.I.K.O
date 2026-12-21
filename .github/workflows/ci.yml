@@ -193,6 +193,17 @@ jobs:
           flutter pub get
           flutter build windows --release
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Build its installer
+        working-directory: tools
+        shell: bash
+        run: |
+          if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
+          npm run installer:desktop
+
   # The Windows agent is packaged with pkg, which is only trusted on Windows itself.
   agent:
     name: agent
@@ -224,12 +235,34 @@ jobs:
           npm run bundle
           node smoke-agent.mjs windows ./dist/raiko-agent.exe
 
+      # Installs it the way a person would, minus the window, and checks it leaves nothing behind.
+      - name: Install, run and remove it
+        working-directory: tools
+        shell: bash
+        env:
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
+          npm run installer
+          installed="$LOCALAPPDATA\\Programs\\RAIKO Agent"
+          ./dist/raiko-agent-setup-*.exe /VERYSILENT /SUPPRESSMSGBOXES
+          node smoke-agent.mjs windows "$installed\\raiko-agent.exe"
+          if reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' /v 'RAIKO Agent'; then
+            echo "::error::Installing made the agent start with the PC."
+            exit 1
+          fi
+          "$installed\\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES
+          for _ in $(seq 20); do [ -e "$installed\\raiko-agent.exe" ] || break; sleep 1; done
+          if [ -e "$installed\\raiko-agent.exe" ]; then echo "::error::Uninstalling left the agent."; exit 1; fi
+
       - name: Upload agent
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: raiko-agent-exe
-          path: tools/dist/raiko-agent.exe
+          path: |
+            tools/dist/raiko-agent.exe
+            tools/dist/raiko-agent-setup-*.exe
           if-no-files-found: error
           retention-days: 3
 
@@ -264,12 +297,23 @@ jobs:
           npm run bundle:linux
           node smoke-agent.mjs linux ./dist/raiko-agent-linux
 
+      - name: Install, run and remove the .deb
+        working-directory: tools
+        run: |
+          npm run installer:linux
+          sudo apt-get install -y ./dist/raiko-agent-*.deb
+          node smoke-agent.mjs linux raiko-agent
+          sudo apt-get remove -y raiko-agent
+          if command -v raiko-agent; then echo "::error::Removing the package left the agent."; exit 1; fi
+
       - name: Upload Linux agent
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: raiko-agent-linux
-          path: tools/dist/raiko-agent-linux
+          path: |
+            tools/dist/raiko-agent-linux
+            tools/dist/raiko-agent-*.deb
           if-no-files-found: error
           retention-days: 3
 

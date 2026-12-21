@@ -90,7 +90,7 @@ Each person signs up, verifies their email and sees only their own PCs. The code
 | SP04-C10 | agent | planned | The agent sets itself up: no address, token or config file, and its secret is encrypted on disk | A first start enrolls and shows a code; a second start reuses the saved secret; a removed PC enrolls again; an outage never drops the secret; the secret is not readable in the file. | 13 |
 | SP04-C11 | mobile | planned | The app needs only a sign-in and a scan: no address or token fields, and plain words everywhere | Widget tests: no address or token field is shown; an empty list offers Add a PC; restart and shutdown ask first; a PC that is off says so. | 14 |
 | SP04-C12 | desktop | planned | The desktop app signs in with an account and controls the same PCs as the phone | Widget tests: signed out shows the sign-in form; a stored sign-in skips it; signing out clears it. | 5 |
-| SP04-C13 | release | planned | Installers ask no questions: one click on Windows, one file on Linux | installer tests: no address or token prompt and no config with a token is shipped; starting at sign-in is a choice that is off by default. | 0 |
+| SP04-C13 | release | planned | Installers ask no questions: one click on Windows, one file on Linux | installer tests: no address or token prompt and no config with a token is shipped; starting at sign-in is a choice that is off by default. | 5 |
 
 ## SP05
 
@@ -119,7 +119,7 @@ The phone app, the Windows agent and the desktop app update themselves from GitH
 | SP06-C02 | mobile | planned | Download in the background and install over the old app (DownloadManager, PackageInstaller) | Updater state machine with fakes: permission, download, resume after the app is closed, install outcomes installed, cancelled, conflict, storage, failed; old downloads are cleaned up. | 0 |
 | SP06-C03 | mobile | planned | Updates screen in Settings and a note on opening when a new version is out | Widget tests: silent on first run, when up to date and offline; the note opens the Updates screen; the check can be turned off. | 0 |
 | SP06-C04 | agent | planned | The Windows agent updates itself and keeps the old exe to roll back | A newer release is downloaded, its size and SHA-256 checked, swapped on restart; a failed start rolls back. | 0 |
-| SP06-C05 | desktop | planned | CD builds the desktop installer; the desktop app offers new versions | release.test.mjs: the release has the APK, the agent and the desktop installer; widget test for the update banner. | 0 |
+| SP06-C05 | desktop | planned | The desktop app offers new versions and opens the installer | release.test.mjs: the release has the APK, the agent and the desktop installer; widget test for the update banner. | 0 |
 
 ## SP07
 

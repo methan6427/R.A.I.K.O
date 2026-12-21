@@ -141,7 +141,7 @@ describe('[SP05-C06] the Linux agent is built, started and released', () => {
 
   it('a release waits for it and publishes it', () => {
     const cd = read(path.join(WORKFLOWS, 'cd.yml'));
-    assert.match(cd, /needs: \[plan, apk, agent, agent-linux\]/);
+    assert.match(cd, /needs: \[plan, apk, desktop, agent, agent-linux\]/);
     assert.match(cd, /^\s+out\/raiko-agent-linux-\$\{\{ needs\.plan\.outputs\.tag \}\}$/m);
   });
 });

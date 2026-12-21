@@ -481,7 +481,7 @@
           "repo": "raiko",
           "area": "desktop",
           "status": "planned",
-          "title": "CD builds the desktop installer; the desktop app offers new versions",
+          "title": "The desktop app offers new versions and opens the installer",
           "tests": "release.test.mjs: the release has the APK, the agent and the desktop installer; widget test for the update banner."
         }
       ]

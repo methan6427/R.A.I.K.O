@@ -241,7 +241,7 @@ graph TB
     end
 
     subgraph Agent["🖥️ Windows PC"]
-        AgentEXE["raiko-agent.exe<br/>+ config.json"]
+        AgentEXE["raiko-agent.exe"]
     end
 
     Mobile["📱 Mobile App"]
@@ -356,7 +356,10 @@ stateDiagram-v2
 
 ## Standalone Agent (Windows and Linux)
 
-A self-contained agent lives in `tools/`. Two ways to run it:
+**To use it:** run `raiko-agent-setup` on Windows, or double-click the `.deb` on Linux Mint,
+Ubuntu or Debian. It asks nothing and opens a page with a QR code to scan.
+
+The agent lives in `tools/`. To work on it:
 
 **A. As a Node script** (a PC with Node 22):
 ```bash
@@ -373,6 +376,15 @@ RAIKO_SERVER_URL=https://raiko.<your-domain> npm run bundle         # dist/raiko
 RAIKO_SERVER_URL=https://raiko.<your-domain> npm run bundle:linux   # dist/raiko-agent-linux
 ```
 `RAIKO_SERVER_URL` is built into the file, so the person who runs it fills in nothing.
+
+**C. As installers**, after bundling (Windows ones need Inno Setup 6):
+```bash
+npm run installer           # dist/raiko-agent-setup-<version>.exe
+npm run installer:linux     # dist/raiko-agent-<version>.deb
+npm run installer:desktop   # the desktop app, after flutter build windows
+```
+
+**Starting with the PC** is off. The switch "Start RAIKO when I sign in" is on the agent's page.
 
 **Adding a PC:** start the agent. Its page opens in the browser with a QR code. In the
 RAIKO app, sign in, tap Add a PC and scan it. The agent gets its own secret from the

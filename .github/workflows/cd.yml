@@ -5,8 +5,9 @@ name: CD
 #   - the version (package.json = apps/mobile/pubspec.yaml) has no tag yet, and
 #   - docs/releases/v<version>.md exists, and
 #   - its sprint is done (0.N.x ships sprint N).
-# If so, it builds the signed release APK and the Windows and Linux agents, and publishes them as the
-# GitHub release v<version>, with the notes file as its text. If the version is already
+# If so, it builds the signed release APK, the desktop app and the Windows and Linux agents, with
+# their installers, and publishes them as the GitHub release v<version>, with the notes file
+# as its text. If the version is already
 # released or has no notes, the run ends green without releasing.
 #
 # Every release APK is signed with the same release key, so Android installs a new version
@@ -177,14 +178,65 @@ jobs:
           # The server the agent connects to. Set it as a repository variable.
           RAIKO_SERVER_URL: ${{ vars.RAIKO_SERVER_URL }}
         run: |
+          case "$RAIKO_SERVER_URL" in
+            https://*) ;;
+            *) echo "::error::Set the repository variable RAIKO_SERVER_URL to the server's https:// address. Without it the agent has nothing to connect to."; exit 1 ;;
+          esac
+          if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
           npm ci
           npm run bundle
+          node smoke-agent.mjs windows ./dist/raiko-agent.exe
+          npm run installer
           cp dist/raiko-agent.exe "../raiko-agent-${{ needs.plan.outputs.tag }}.exe"
+          cp dist/raiko-agent-setup-*.exe "../raiko-agent-setup-${{ needs.plan.outputs.tag }}.exe"
 
       - uses: actions/upload-artifact@v4
         with:
           name: release-agent
-          path: raiko-agent-${{ needs.plan.outputs.tag }}.exe
+          path: |
+            raiko-agent-${{ needs.plan.outputs.tag }}.exe
+            raiko-agent-setup-${{ needs.plan.outputs.tag }}.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  desktop:
+    name: release desktop app
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build the desktop app and its installer
+        shell: bash
+        env:
+          # The server the app connects to. Set it as a repository variable.
+          RAIKO_SERVER_URL: ${{ vars.RAIKO_SERVER_URL }}
+        run: |
+          case "$RAIKO_SERVER_URL" in
+            https://*) ;;
+            *) echo "::error::Set the repository variable RAIKO_SERVER_URL to the server's https:// address. Without it the app has nothing to connect to."; exit 1 ;;
+          esac
+          if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
+          (cd apps/desktop && flutter pub get && flutter build windows --release --dart-define="RAIKO_SERVER_URL=$RAIKO_SERVER_URL")
+          (cd tools && npm run installer:desktop)
+          cp tools/dist/raiko-desktop-setup-*.exe "raiko-desktop-setup-${{ needs.plan.outputs.tag }}.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop
+          path: raiko-desktop-setup-${{ needs.plan.outputs.tag }}.exe
           if-no-files-found: error
           retention-days: 3
 
@@ -209,21 +261,29 @@ jobs:
           # The server the agent connects to. Set it as a repository variable.
           RAIKO_SERVER_URL: ${{ vars.RAIKO_SERVER_URL }}
         run: |
+          case "$RAIKO_SERVER_URL" in
+            https://*) ;;
+            *) echo "::error::Set the repository variable RAIKO_SERVER_URL to the server's https:// address. Without it the agent has nothing to connect to."; exit 1 ;;
+          esac
           npm ci
           npm run bundle:linux
           node smoke-agent.mjs linux ./dist/raiko-agent-linux
+          npm run installer:linux
           cp dist/raiko-agent-linux "../raiko-agent-linux-${{ needs.plan.outputs.tag }}"
+          cp dist/raiko-agent-*.deb "../raiko-agent-${{ needs.plan.outputs.tag }}.deb"
 
       - uses: actions/upload-artifact@v4
         with:
           name: release-agent-linux
-          path: raiko-agent-linux-${{ needs.plan.outputs.tag }}
+          path: |
+            raiko-agent-linux-${{ needs.plan.outputs.tag }}
+            raiko-agent-${{ needs.plan.outputs.tag }}.deb
           if-no-files-found: error
           retention-days: 3
 
   publish:
     name: publish
-    needs: [plan, apk, agent, agent-linux]
+    needs: [plan, apk, desktop, agent, agent-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Declared here, so the repo-level "Workflow permissions" setting does not need to change.
@@ -247,6 +307,9 @@ jobs:
           body_path: ${{ needs.plan.outputs.notes }}
           files: |
             out/raiko-${{ needs.plan.outputs.tag }}.apk
+            out/raiko-desktop-setup-${{ needs.plan.outputs.tag }}.exe
+            out/raiko-agent-setup-${{ needs.plan.outputs.tag }}.exe
+            out/raiko-agent-${{ needs.plan.outputs.tag }}.deb
             out/raiko-agent-${{ needs.plan.outputs.tag }}.exe
             out/raiko-agent-linux-${{ needs.plan.outputs.tag }}
           fail_on_unmatched_files: true
