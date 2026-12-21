@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import '../../core/network/command_words.dart';
 import '../../core/voice/voice_models.dart';
 
 class VoiceResponseDisplay extends StatelessWidget {
@@ -48,7 +49,7 @@ class VoiceResponseDisplay extends StatelessWidget {
           _buildSection(
             context,
             icon: Icons.psychology_rounded,
-            label: 'Parsed Intent',
+            label: 'Command',
             color: const Color(0xFF6366F1),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,35 +61,11 @@ class VoiceResponseDisplay extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            parsedIntent!.command,
+                            commandName(parsedIntent!.command),
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(color: RaikoColors.textMuted),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Target: ${parsedIntent!.targetAgent}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
                         ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _getConfidenceColor(
-                          parsedIntent!.confidence,
-                        ).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '${(parsedIntent!.confidence * 100).toStringAsFixed(0)}%',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: _getConfidenceColor(parsedIntent!.confidence),
-                          fontWeight: FontWeight.w600,
-                        ),
                       ),
                     ),
                   ],
@@ -140,27 +117,27 @@ class VoiceResponseDisplay extends StatelessWidget {
         Icons.mic_rounded,
       ),
       RaikoVoiceState.processing => (
-        'Processing...',
+        'Working it out...',
         const Color(0xFF6366F1),
         Icons.psychology_rounded,
       ),
       RaikoVoiceState.confirming => (
-        'Awaiting confirmation...',
+        'Waiting for your answer...',
         RaikoColors.warning,
         Icons.help_outline_rounded,
       ),
       RaikoVoiceState.executing => (
-        'Executing command...',
+        'Sending...',
         const Color(0xFF8B5CF6),
         Icons.flash_on_rounded,
       ),
       RaikoVoiceState.speaking => (
-        'Speaking response...',
+        'Answering...',
         const Color(0xFF06B6D4),
         Icons.volume_up_rounded,
       ),
       RaikoVoiceState.error => (
-        'Error occurred',
+        'Something went wrong',
         RaikoColors.danger,
         Icons.error_rounded,
       ),
@@ -229,11 +206,5 @@ class VoiceResponseDisplay extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Color _getConfidenceColor(double confidence) {
-    if (confidence >= 0.8) return RaikoColors.success;
-    if (confidence >= 0.6) return RaikoColors.warning;
-    return RaikoColors.danger;
   }
 }

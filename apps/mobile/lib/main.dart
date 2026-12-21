@@ -10,13 +10,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final identity = await RaikoIdentity.resolve(prefs);
   final settings = RaikoSettingsStore.wrap(prefs);
-  final initialConfig = settings.load();
+  await settings.removeOldSettings();
 
-  runApp(
-    RaikoMobileApp(
-      identity: identity,
-      settings: settings,
-      initialBackendConfig: initialConfig,
-    ),
-  );
+  runApp(RaikoMobileApp(identity: identity, settings: settings));
 }

@@ -6,16 +6,13 @@ import 'plain_errors.dart';
 import 'raiko_backend_models.dart';
 
 class RaikoApiClient {
-  RaikoApiClient({required RaikoBackendConfig config}) : _config = config;
+  RaikoApiClient({required this.server, required this.readSession});
 
-  RaikoBackendConfig _config;
+  final RaikoBackendConfig server;
 
-  /// The signed-in account's token, used when Settings has no shared token.
-  String sessionToken = '';
-
-  void updateConfig(RaikoBackendConfig nextConfig) {
-    _config = nextConfig;
-  }
+  /// The signed-in account's token, read for each request because it is
+  /// renewed while the app runs.
+  final Future<String?> Function() readSession;
 
   Future<RaikoOverviewSnapshot> fetchOverview() async {
     final json = await _getJson('/api/overview');
@@ -50,7 +47,7 @@ class RaikoApiClient {
     final client = HttpClient()..connectionTimeout = _timeout;
     try {
       final request = await client.getUrl(_resolve(path));
-      _applyRequestHeaders(request);
+      await _applyRequestHeaders(request);
       final response = await request.close().timeout(_timeout);
       return await _readJson(response, path).timeout(_timeout);
     } finally {
@@ -88,18 +85,17 @@ class RaikoApiClient {
     throw FormatException('Expected a JSON object from $path.');
   }
 
-  void _applyRequestHeaders(HttpClientRequest request) {
+  Future<void> _applyRequestHeaders(HttpClientRequest request) async {
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
-    final shared = _config.authToken.trim();
-    final token = shared.isNotEmpty ? shared : sessionToken.trim();
-    if (token.isNotEmpty) {
-      request.headers.set('x-raiko-token', token);
+    final session = await readSession();
+    if (session != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $session');
     }
   }
 
   Uri _resolve(String path) {
-    return Uri.parse(_config.baseHttpUrl).resolve(path);
+    return Uri.parse(server.serverUrl).resolve(path);
   }
 
   String? _decodeErrorMessage(String responseBody) {

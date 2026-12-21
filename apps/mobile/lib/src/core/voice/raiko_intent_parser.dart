@@ -1,29 +1,25 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../config/raiko_backend_config.dart';
+import '../network/plain_errors.dart';
 import 'voice_models.dart';
 
 class RaikoIntentParser {
-  late String _backendUrl;
-  late String _authToken;
+  late RaikoBackendConfig _server;
+  late Future<String?> Function() _readSession;
   // Null until initialize(): dispose() may run first (the engine is torn down
-  // before the backend URL is known), and must not throw then.
+  // before the server is known), and must not throw then.
   HttpClient? _httpClient;
 
-  Future<void> initialize(String backendUrl, String authToken) async {
-    try {
-      // Upgrade HTTP to HTTPS for remote hosts (Coolify redirects); leave local dev as-is
-      final isLocalHost = RegExp(
-        r'^http://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)',
-      ).hasMatch(backendUrl);
-      _backendUrl = isLocalHost
-          ? backendUrl
-          : backendUrl.replaceFirst(RegExp(r'^http://'), 'https://');
-      _authToken = authToken;
-      _httpClient = HttpClient();
-    } catch (e) {
-      throw Exception('Failed to initialize intent parser: $e');
-    }
+  /// [readSession] gives the signed-in account's token for each request.
+  void initialize(
+    RaikoBackendConfig server,
+    Future<String?> Function() readSession,
+  ) {
+    _server = server;
+    _readSession = readSession;
+    _httpClient ??= HttpClient();
   }
 
   Future<RaikoIntent> parse(
@@ -31,46 +27,39 @@ class RaikoIntentParser {
     List<String> availableAgents,
     String userName,
   ) async {
-    try {
-      final client = _httpClient;
-      if (client == null) {
-        throw StateError('initialize() was not called');
-      }
-      // Construct URL - ensure proper formatting for resolve()
-      final baseUrl = _backendUrl.endsWith('/') ? _backendUrl : '$_backendUrl/';
-      final uri = Uri.parse(baseUrl).resolve('api/intent-parse');
-      final request = await client.postUrl(uri);
-      request.headers.set('Content-Type', 'application/json');
-      request.headers.set('x-raiko-token', _authToken);
-
-      final body = jsonEncode({
+    final client = _httpClient;
+    if (client == null) {
+      throw StateError('initialize() was not called');
+    }
+    final request = await client.postUrl(
+      Uri.parse('${_server.serverUrl}/api/intent-parse'),
+    );
+    request.headers.contentType = ContentType.json;
+    final session = await _readSession();
+    if (session != null) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $session');
+    }
+    request.write(
+      jsonEncode({
         'text': transcribedText,
         'agents': availableAgents,
         'userName': userName,
-      });
+      }),
+    );
 
-      request.contentLength = body.length;
-      request.write(body);
-
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
-      );
-
-      if (response.statusCode == 200) {
-        final responseBody = await response.transform(utf8.decoder).join();
-        final json = jsonDecode(responseBody) as Map<String, dynamic>;
-
-        return RaikoIntent(
-          command: json['command'] ?? 'ask_clarification',
-          targetAgent: json['targetAgent'] ?? 'all',
-          confidence: (json['confidence'] ?? 0.0).toDouble(),
-        );
-      } else {
-        throw Exception('Intent parsing failed: HTTP ${response.statusCode}');
-      }
-    } catch (e) {
-      throw Exception('Intent parsing failed: $e');
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      await response.drain<void>();
+      throw RaikoHttpException(response.statusCode);
     }
+    final json =
+        jsonDecode(await response.transform(utf8.decoder).join())
+            as Map<String, dynamic>;
+    return RaikoIntent(
+      command: json['command'] as String? ?? 'ask_clarification',
+      targetAgent: json['targetAgent'] as String? ?? 'all',
+      confidence: (json['confidence'] as num? ?? 0).toDouble(),
+    );
   }
 
   Future<void> dispose() async {

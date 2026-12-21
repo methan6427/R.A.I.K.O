@@ -5,8 +5,8 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../config/raiko_backend_config.dart';
 import '../network/plain_errors.dart';
+import '../settings/raiko_settings_store.dart';
 import 'storage_service.dart';
 
 /// A failure to show the user as it is: [message] is already in plain words.
@@ -30,13 +30,9 @@ class AuthService {
   static const _timeout = Duration(seconds: 15);
   static const unreachableMessage = unreachableServer;
 
-  /// Same address as Settings, else the one the build was made with.
   Future<String> _baseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('raiko.backend.base_http_url')?.trim();
-    return (saved == null || saved.isEmpty)
-        ? RaikoBackendConfig.defaults.baseHttpUrl
-        : saved.replaceAll(RegExp(r'/+$'), '');
+    return RaikoSettingsStore.wrap(prefs).server.serverUrl;
   }
 
   /// Returns the server's confirmation, which asks the user to check their email.
@@ -60,15 +56,39 @@ class AuthService {
     });
     final jwt = response.body['jwt'];
     if (response.status == 200 && jwt is String && jwt.isNotEmpty) {
-      await _storage.setJWT(jwt);
-      await _storage.setUserInfo({
-        'userId': response.body['userId'],
-        'email': response.body['email'],
-        'isAdmin': response.body['isAdmin'],
-      });
+      await _keepSession(jwt, response.body);
       return;
     }
     throw AuthException(response.error ?? 'Sign in failed. Try again.');
+  }
+
+  /// Renews the stored session, so people who use the app stay signed in.
+  /// Returns false only when the server says the session has ended; a server
+  /// that can't be reached, or that fails, leaves it as it is.
+  Future<bool> refreshSession() async {
+    final token = await _storage.getJWT();
+    if (token == null) return false;
+    try {
+      final response = await _send('POST', '/auth/refresh', token: token);
+      // Signed out, or into another account, while the server was answering.
+      if (await _storage.getJWT() != token) return true;
+      final jwt = response.body['jwt'];
+      if (response.status == 200 && jwt is String && jwt.isNotEmpty) {
+        await _keepSession(jwt, response.body);
+      }
+      return response.status != 401;
+    } on AuthException {
+      return true;
+    }
+  }
+
+  Future<void> _keepSession(String jwt, Map<String, dynamic> body) async {
+    await _storage.setJWT(jwt);
+    await _storage.setUserInfo({
+      'userId': body['userId'],
+      'email': body['email'],
+      'isAdmin': body['isAdmin'],
+    });
   }
 
   Future<void> logout() => _storage.clearSession();
@@ -82,18 +102,6 @@ class AuthService {
 
   Future<Map<String, dynamic>?> getUserInfo() => _storage.getUserInfo();
 
-  Future<void> regenerateAPIKey() async {
-    final token = await _storage.getJWT();
-    if (token == null) throw const AuthException('Sign in again to do this.');
-
-    final response = await _post('/auth/regenerate-key', null, token: token);
-    if (response.status != 200) {
-      throw AuthException(
-        response.error ?? 'Could not make a new key. Try again.',
-      );
-    }
-  }
-
   /// Adds the PC whose claim code was scanned or typed to this account.
   /// Returns the server's confirmation, naming the PC.
   Future<String> claimPc(String code) async {
@@ -105,30 +113,51 @@ class AuthService {
       return (response.body['message'] as String?) ??
           'The PC is now on your account.';
     }
-    if (response.status == 401) {
-      throw const AuthException(
-        'Your session has ended. Sign out and sign in again to add a PC.',
-      );
-    }
+    if (response.status == 401) throw const AuthException(notSignedIn);
     throw AuthException(response.error ?? 'Could not add the PC. Try again.');
+  }
+
+  /// Takes a PC off this account. It can be added again with a new code.
+  Future<void> removePc(String id) async {
+    final token = await _storage.getJWT();
+    if (token == null) throw const AuthException(notSignedIn);
+
+    final response = await _send(
+      'DELETE',
+      '/api/devices/${Uri.encodeComponent(id)}',
+      token: token,
+    );
+    if (response.status == 200) return;
+    if (response.status == 401) throw const AuthException(notSignedIn);
+    throw AuthException(
+      response.error ?? 'Could not remove the PC. Try again.',
+    );
   }
 
   Future<_Reply> _post(
     String path,
-    Map<String, dynamic>? body, {
+    Map<String, dynamic> body, {
+    String? token,
+  }) => _send('POST', path, body: body, token: token);
+
+  Future<_Reply> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
     String? token,
   }) async {
+    final request = http.Request(method, Uri.parse('${await _baseUrl()}$path'));
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+
     final http.Response response;
     try {
       response = await _client
-          .post(
-            Uri.parse('${await _baseUrl()}$path'),
-            headers: {
-              'Content-Type': 'application/json',
-              if (token != null) 'Authorization': 'Bearer $token',
-            },
-            body: body == null ? null : jsonEncode(body),
-          )
+          .send(request)
+          .then(http.Response.fromStream)
           .timeout(_timeout);
     } on TimeoutException {
       throw const AuthException(unreachableMessage);

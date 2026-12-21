@@ -95,7 +95,11 @@ class _DeviceClaimScreenState extends State<DeviceClaimScreen> {
       final message = await widget.auth.claimPc(code);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: RaikoColors.success),
+        SnackBar(
+          content: Text(message, style: const TextStyle(color: Colors.white)),
+          backgroundColor: RaikoColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
       Navigator.of(context).pop(true);
     } on AuthException catch (error) {
@@ -121,8 +125,8 @@ class _DeviceClaimScreenState extends State<DeviceClaimScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Start the RAIKO agent on the PC. It shows a QR code and a '
-                'code that works once, for 10 minutes.',
+                'Open RAIKO on the PC. It shows a QR code. Scan it, or type '
+                'the code under it. Each code works once, for 10 minutes.',
                 style: TextStyle(color: RaikoColors.textMuted),
               ),
               const SizedBox(height: 24),

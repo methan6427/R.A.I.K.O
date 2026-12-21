@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -15,19 +16,21 @@ class RaikoWsClient extends ChangeNotifier {
     required this.deviceName,
     required this.platform,
     required this.kind,
-    RaikoBackendConfig? initialConfig,
-    RaikoApiClient? apiClient,
-  }) : _config = initialConfig ?? RaikoBackendConfig.defaults,
-       _apiClient =
-           apiClient ??
-           RaikoApiClient(config: initialConfig ?? RaikoBackendConfig.defaults);
+    required this.server,
+    required this.readSession,
+  }) : _apiClient = RaikoApiClient(server: server, readSession: readSession);
 
   final String deviceId;
   String deviceName;
   final String platform;
   final String kind;
 
-  RaikoBackendConfig _config;
+  final RaikoBackendConfig server;
+
+  /// The signed-in account's token; null when signed out. Read again for
+  /// every connection, because it is renewed while the app runs.
+  final Future<String?> Function() readSession;
+
   final RaikoApiClient _apiClient;
   WebSocket? _socket;
   bool isConnecting = false;
@@ -38,6 +41,12 @@ class RaikoWsClient extends ChangeNotifier {
   Timer? _reconnectTimer;
   Completer<void>? _registrationCompleter;
   bool isConnected = false;
+
+  /// The server no longer accepts this sign-in: only signing in again helps.
+  bool sessionEnded = false;
+
+  /// The server has said which PCs there are, so an empty list means none.
+  bool hasLoadedPcs = false;
   String selectedAgentId = '';
   String? lastError;
   RaikoCommandResult? lastCommandResult;
@@ -47,25 +56,6 @@ class RaikoWsClient extends ChangeNotifier {
   List<RaikoActivityInfo> activity = const <RaikoActivityInfo>[];
   List<RaikoCommandInfo> commands = const <RaikoCommandInfo>[];
   final List<String> logs = <String>[];
-
-  String get baseHttpUrl => _config.baseHttpUrl;
-  String get websocketUrl => _config.websocketUrl;
-  String get authToken => _config.authToken;
-
-  String _sessionToken = '';
-
-  /// What the backend sees: the shared token from Settings when one is set
-  /// (operator mode, every PC), else the signed-in account (its own PCs).
-  String get connectionToken {
-    final shared = authToken.trim();
-    return shared.isNotEmpty ? shared : _sessionToken;
-  }
-
-  /// The signed-in account's token; null when signed out.
-  void useSessionToken(String? token) {
-    _sessionToken = token?.trim() ?? '';
-    _apiClient.sessionToken = _sessionToken;
-  }
 
   RaikoAgentInfo? get selectedAgent {
     for (final RaikoAgentInfo agent in agents) {
@@ -92,13 +82,29 @@ class RaikoWsClient extends ChangeNotifier {
     }
   }
 
-  Future<void> connect({String? url, bool force = false}) async {
-    if (isConnecting) {
-      return;
-    }
+  static const _connectTimeout = Duration(seconds: 15);
 
-    if (url != null && url.trim().isNotEmpty) {
-      updateWebsocketUrl(url);
+  Future<WebSocket> _openSocket() async {
+    final session = await readSession();
+    final opening = WebSocket.connect(
+      server.websocketUrl,
+      headers: session == null
+          ? null
+          : <String, dynamic>{'Authorization': 'Bearer $session'},
+    );
+    return opening.timeout(
+      _connectTimeout,
+      onTimeout: () {
+        // It may still open later, when nobody is waiting for it.
+        opening.then((late) => late.close(), onError: (_) {});
+        throw TimeoutException('The connection did not open.');
+      },
+    );
+  }
+
+  Future<void> connect({bool force = false}) async {
+    if (isConnecting || _disposed) {
+      return;
     }
 
     final existingSocket = _socket;
@@ -106,6 +112,7 @@ class RaikoWsClient extends ChangeNotifier {
       return;
     }
 
+    _reconnectTimer?.cancel();
     isConnecting = true;
     notifyListeners();
 
@@ -116,16 +123,19 @@ class RaikoWsClient extends ChangeNotifier {
         await existingSocket.close();
       }
 
-      final token = connectionToken;
-      final headers = token.isEmpty
-          ? null
-          : <String, dynamic>{'x-raiko-token': token};
-      final socket = await WebSocket.connect(websocketUrl, headers: headers);
+      final socket = await _openSocket();
+      if (_disposed || !_autoReconnect) {
+        // Signed out while it was opening.
+        unawaited(socket.close());
+        return;
+      }
+      // Without this, a connection that died while the phone slept looks fine.
+      socket.pingInterval = const Duration(seconds: 20);
       _socket = socket;
       isConnected = false;
       lastError = null;
       _registrationCompleter = Completer<void>();
-      _log('Socket opened to $websocketUrl');
+      _log('Socket opened to ${server.websocketUrl}');
 
       socket.listen(
         _handleMessage,
@@ -169,7 +179,7 @@ class RaikoWsClient extends ChangeNotifier {
       if (identical(_socket, socket)) {
         isConnected = true;
         _reconnectAttempts = 0;
-        _log('Connected to $websocketUrl');
+        _log('Connected to ${server.websocketUrl}');
       }
     } catch (error) {
       _completePendingRegistration(error);
@@ -178,7 +188,13 @@ class RaikoWsClient extends ChangeNotifier {
       isConnected = false;
       final socket = _socket;
       _socket = null;
-      await socket?.close();
+      unawaited(socket?.close());
+      if (error is WebSocketException &&
+          error.httpStatusCode == HttpStatus.unauthorized) {
+        sessionEnded = true;
+      } else {
+        _scheduleReconnect();
+      }
     } finally {
       isConnecting = false;
     }
@@ -196,7 +212,7 @@ class RaikoWsClient extends ChangeNotifier {
     try {
       final overview = await _apiClient.fetchOverview();
       _applyOverview(overview);
-      _log('Overview loaded from $baseHttpUrl');
+      _log('Overview loaded from ${server.serverUrl}');
     } catch (error) {
       _log('Overview request failed: $error');
       lastError = plainError(error);
@@ -255,22 +271,34 @@ class RaikoWsClient extends ChangeNotifier {
     notifyListeners();
   }
 
-  void sendCommand(String action, {Map<String, Object?>? args}) {
-    final socket = _socket;
-    if (socket == null || selectedAgentId.isEmpty) {
-      _log('Cannot send $action without an active connection and target agent');
-      return;
+  static final Random _random = Random.secure();
+
+  /// Unlike a clock reading, never the same for two phones.
+  static String _newCommandId() {
+    final hex = List<String>.generate(
+      16,
+      (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    return 'cmd-$hex';
+  }
+
+  /// Sends [action] to the PC [agentId]; false when not connected.
+  bool sendCommand(String action, {required String agentId}) {
+    if (_socket == null || !isConnected) {
+      _log('Cannot send $action without a connection');
+      return false;
     }
 
-    final commandId = 'cmd-${DateTime.now().millisecondsSinceEpoch}';
+    lastError = null;
     _send('command.send', <String, Object?>{
-      'commandId': commandId,
+      'commandId': _newCommandId(),
       'sourceDeviceId': deviceId,
-      'targetAgentId': selectedAgentId,
+      'targetAgentId': agentId,
       'action': action,
-      'args': args ?? <String, Object?>{},
+      'args': <String, Object?>{},
     });
-    _log('Sent $action to $selectedAgentId');
+    _log('Sent $action to $agentId');
+    return true;
   }
 
   void disconnect() {
@@ -284,6 +312,14 @@ class RaikoWsClient extends ChangeNotifier {
     _reconnectAttempts = 0;
     socket?.close();
     notifyListeners();
+  }
+
+  /// Connecting may finish after the screen that owned this is gone.
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
   }
 
   @override
@@ -304,32 +340,6 @@ class RaikoWsClient extends ChangeNotifier {
   void updateSelectedAgent(String agentId) {
     selectedAgentId = agentId;
     notifyListeners();
-  }
-
-  void updateBaseHttpUrl(String nextUrl) {
-    _updateConfig(_config.copyWith(baseHttpUrl: nextUrl));
-  }
-
-  void updateWebsocketUrl(String nextUrl) {
-    _updateConfig(_config.copyWith(websocketUrl: nextUrl));
-  }
-
-  void updateAuthToken(String nextToken) {
-    _updateConfig(_config.copyWith(authToken: nextToken));
-  }
-
-  void updateConnectionSettings({
-    String? baseHttpUrl,
-    String? websocketUrl,
-    String? authToken,
-  }) {
-    _updateConfig(
-      _config.copyWith(
-        baseHttpUrl: baseHttpUrl,
-        websocketUrl: websocketUrl,
-        authToken: authToken,
-      ),
-    );
   }
 
   void _handleMessage(dynamic raw) {
@@ -355,6 +365,7 @@ class RaikoWsClient extends ChangeNotifier {
               ),
             )
             .toList(growable: false);
+        hasLoadedPcs = true;
         _synchronizeSelectedAgent();
         _log(
           'State updated: ${agents.length} agent(s), ${devices.length} client device(s)',
@@ -381,6 +392,7 @@ class RaikoWsClient extends ChangeNotifier {
       case 'command.result':
         lastCommandResult = RaikoCommandResult(
           commandId: payload['commandId'] as String? ?? '',
+          agentId: payload['agentId'] as String? ?? '',
           action: payload['action'] as String? ?? 'unknown',
           status: payload['status'] as String? ?? 'unknown',
           output: payload['output'] as String? ?? '',
@@ -398,10 +410,6 @@ class RaikoWsClient extends ChangeNotifier {
         }
         _log(payload['message'] as String? ?? 'Acknowledged');
         break;
-      case 'command.dispatch':
-        // This device was targeted as a companion agent — execute the command locally
-        _handleCommandDispatch(payload);
-        break;
       case 'error':
         final message = payload['message'] as String?;
         if (message != null) {
@@ -415,23 +423,6 @@ class RaikoWsClient extends ChangeNotifier {
     }
 
     notifyListeners();
-  }
-
-  void _handleCommandDispatch(Map<String, dynamic> payload) {
-    final commandId = payload['commandId'] as String? ?? '';
-    final action = payload['action'] as String? ?? '';
-    final targetAgentId = payload['targetAgentId'] as String? ?? '';
-    _log('Received command dispatch: $action (commandId=$commandId)');
-
-    // Report back with the result
-    _send('command.result', <String, Object?>{
-      'commandId': commandId,
-      'agentId': targetAgentId,
-      'action': action,
-      'status': 'success',
-      'output': 'Command $action received by device',
-      'completedAt': DateTime.now().toUtc().toIso8601String(),
-    });
   }
 
   void _send(String type, Map<String, Object?> payload) {
@@ -448,6 +439,7 @@ class RaikoWsClient extends ChangeNotifier {
     agents = overview.agents;
     activity = overview.activity;
     commands = overview.commands;
+    hasLoadedPcs = true;
     _synchronizeSelectedAgent();
   }
 
@@ -460,12 +452,6 @@ class RaikoWsClient extends ChangeNotifier {
     if (agents.every((RaikoAgentInfo agent) => agent.id != selectedAgentId)) {
       selectedAgentId = agents.first.id;
     }
-  }
-
-  void _updateConfig(RaikoBackendConfig nextConfig) {
-    _config = nextConfig;
-    _apiClient.updateConfig(nextConfig);
-    notifyListeners();
   }
 
   void _completePendingRegistration(Object error) {

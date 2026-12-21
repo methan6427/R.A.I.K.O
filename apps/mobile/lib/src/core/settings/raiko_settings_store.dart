@@ -10,9 +10,15 @@ class RaikoSettingsStore {
 
   factory RaikoSettingsStore.inMemory() => RaikoSettingsStore._(null);
 
-  static const String _baseHttpKey = 'raiko.backend.base_http_url';
-  static const String _websocketKey = 'raiko.backend.websocket_url';
-  static const String _tokenKey = 'raiko.backend.auth_token';
+  /// Only for developers, who may run a server of their own.
+  static const String _serverKey = 'raiko.developer.server_url';
+
+  /// Older versions kept the server's addresses and a shared token here.
+  static const List<String> _oldKeys = <String>[
+    'raiko.backend.base_http_url',
+    'raiko.backend.websocket_url',
+    'raiko.backend.auth_token',
+  ];
   static const String _deviceNameKey = 'raiko.identity.device_name';
   static const String _porcupineAccessKeyKey =
       'raiko.voice.porcupine_access_key';
@@ -23,22 +29,25 @@ class RaikoSettingsStore {
 
   final SharedPreferences? _prefs;
 
-  RaikoBackendConfig load() {
-    final prefs = _prefs;
-    if (prefs == null) {
-      return RaikoBackendConfig.defaults;
+  /// The server to talk to: the one built into the app, unless a developer
+  /// chose another on the sign-in screen.
+  RaikoBackendConfig get server =>
+      RaikoBackendConfig.tryParse(_prefs?.getString(_serverKey) ?? '') ??
+      RaikoBackendConfig.defaults;
+
+  /// Null goes back to the server built into the app.
+  Future<void> saveServer(RaikoBackendConfig? server) async {
+    if (server == null) {
+      await _prefs?.remove(_serverKey);
+    } else {
+      await _prefs?.setString(_serverKey, server.serverUrl);
     }
-    final base = prefs.getString(_baseHttpKey);
-    final ws = prefs.getString(_websocketKey);
-    final token = prefs.getString(_tokenKey);
-    if (base == null && ws == null && token == null) {
-      return RaikoBackendConfig.defaults;
+  }
+
+  Future<void> removeOldSettings() async {
+    for (final key in _oldKeys) {
+      await _prefs?.remove(key);
     }
-    return RaikoBackendConfig.defaults.copyWith(
-      baseHttpUrl: base,
-      websocketUrl: ws,
-      authToken: token,
-    );
   }
 
   String? loadDeviceName() => _prefs?.getString(_deviceNameKey);
@@ -67,9 +76,11 @@ class RaikoSettingsStore {
     }
   }
 
-  bool? get confirmBeforeExecute => _prefs?.getBool(_confirmBeforeExecuteKey);
+  /// Restart and shutdown always ask, whatever this says.
+  bool get confirmEveryVoiceCommand =>
+      _prefs?.getBool(_confirmBeforeExecuteKey) ?? false;
 
-  Future<void> saveConfirmBeforeExecute(bool value) async {
+  Future<void> saveConfirmEveryVoiceCommand(bool value) async {
     final prefs = _prefs;
     if (prefs == null) return;
     await prefs.setBool(_confirmBeforeExecuteKey, value);
@@ -82,17 +93,5 @@ class RaikoSettingsStore {
     final prefs = _prefs;
     if (prefs == null) return;
     await prefs.setInt(_listeningTimeoutKey, seconds);
-  }
-
-  Future<void> save(RaikoBackendConfig config) async {
-    final prefs = _prefs;
-    if (prefs == null) {
-      return;
-    }
-    await Future.wait(<Future<void>>[
-      prefs.setString(_baseHttpKey, config.baseHttpUrl),
-      prefs.setString(_websocketKey, config.websocketUrl),
-      prefs.setString(_tokenKey, config.authToken),
-    ]);
   }
 }

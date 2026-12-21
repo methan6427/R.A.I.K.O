@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:raiko_ui/raiko_ui.dart';
 import 'package:shared_theme/shared_theme.dart';
 
-import '../../../core/network/raiko_backend_models.dart';
+import '../../../core/network/command_words.dart';
 import '../../../core/network/raiko_ws_client.dart';
 import 'helpers.dart';
 
+/// What happened to the PCs, newest first. The server also records heartbeats
+/// and phones coming and going; those say nothing to the person here.
 class ActivityTab extends StatelessWidget {
   const ActivityTab({super.key, required this.client});
 
@@ -13,260 +15,107 @@ class ActivityTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final entries = activityEntries(client);
     return ListView(
       physics: const BouncingScrollPhysics(),
       children: [
-        RaikoHeader(
-          eyebrow: 'ACTIVITY',
-          title: 'Operational Feed',
-          subtitle: 'Commands, heartbeats, and registration events.',
-          trailing: RaikoStatusBadge(
-            label: '${client.activity.length} events',
-            color: RaikoColors.accentStrong,
-            pulsate: client.activity.isNotEmpty,
-          ),
+        const RaikoHeader(
+          title: 'Activity',
+          subtitle: 'What your PCs did recently.',
         ),
-        const SizedBox(height: 24),
-
-        // --- Command History ---
-        _CommandHistorySection(client: client),
         const SizedBox(height: 20),
-
-        // --- Live Feed ---
-        _LiveFeedSection(client: client),
+        if (entries.isEmpty)
+          const Text('Nothing yet. What you do with your PCs shows up here.')
+        else
+          for (final entry in entries) ...[
+            _EntryRow(entry),
+            const SizedBox(height: 10),
+          ],
         const SizedBox(height: 100),
       ],
     );
   }
 }
 
-class _CommandHistorySection extends StatelessWidget {
-  const _CommandHistorySection({required this.client});
+class ActivityEntry {
+  const ActivityEntry(this.text, this.at, this.icon, this.color);
 
-  final RaikoWsClient client;
-
-  @override
-  Widget build(BuildContext context) {
-    final commands = client.commands.take(10).toList(growable: false);
-
-    return RaikoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.terminal_rounded,
-                color: RaikoColors.textMuted,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Command History',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (commands.isEmpty)
-            _EmptyState(message: 'No commands recorded yet.'),
-          for (final RaikoCommandInfo command in commands)
-            _CommandRow(command: command),
-        ],
-      ),
-    );
-  }
+  final String text;
+  final String at;
+  final IconData icon;
+  final Color color;
 }
 
-class _CommandRow extends StatelessWidget {
-  const _CommandRow({required this.command});
+List<ActivityEntry> activityEntries(RaikoWsClient client) {
+  final names = {for (final pc in client.agents) pc.id: pc.name};
+  final entries = <ActivityEntry>[
+    for (final command in client.commands)
+      () {
+        final pc = names[command.targetAgentId] ?? 'A removed PC';
+        return switch (command.status) {
+          'success' => ActivityEntry(
+            '${commandName(command.action)}: $pc',
+            command.createdAt,
+            Icons.check_circle_outline_rounded,
+            RaikoColors.success,
+          ),
+          'failed' => ActivityEntry(
+            commandFailed(command.action, pc, command.output),
+            command.createdAt,
+            Icons.error_outline_rounded,
+            RaikoColors.danger,
+          ),
+          _ => ActivityEntry(
+            '${commandName(command.action)}: waiting for $pc',
+            command.createdAt,
+            Icons.schedule_rounded,
+            RaikoColors.warning,
+          ),
+        };
+      }(),
+    for (final event in client.activity)
+      if (event.type == 'agent.register')
+        ActivityEntry(
+          '${event.detail} connected',
+          event.createdAt,
+          Icons.computer_rounded,
+          RaikoColors.textSecondary,
+        )
+      else if (event.type == 'agent.disconnect')
+        ActivityEntry(
+          '${event.detail} went off',
+          event.createdAt,
+          Icons.power_off_rounded,
+          RaikoColors.textMuted,
+        ),
+  ];
+  // The server sends ISO times in UTC, which sort as text.
+  entries.sort((a, b) => b.at.compareTo(a.at));
+  return entries.take(50).toList(growable: false);
+}
 
-  final RaikoCommandInfo command;
+class _EntryRow extends StatelessWidget {
+  const _EntryRow(this.entry);
+
+  final ActivityEntry entry;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+    return RaikoCard(
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          Container(
-            width: 4,
-            height: 36,
-            decoration: BoxDecoration(
-              color: statusColor(command.status),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
+          Icon(entry.icon, color: entry.color, size: 20),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${command.action.toUpperCase()} \u2022 ${command.targetAgentId}',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  command.output ?? formatTimestamp(command.createdAt),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          RaikoStatusBadge(
-            label: command.status.toUpperCase(),
-            color: statusColor(command.status),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LiveFeedSection extends StatelessWidget {
-  const _LiveFeedSection({required this.client});
-
-  final RaikoWsClient client;
-
-  @override
-  Widget build(BuildContext context) {
-    final events = client.activity.take(15).toList(growable: false);
-
-    return RaikoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.sensors_rounded,
-                color: RaikoColors.accentStrong,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Live Feed',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const Spacer(),
-              if (events.isNotEmpty)
-                RaikoStatusBadge(
-                  label: 'LIVE',
-                  color: RaikoColors.success,
-                  pulsate: true,
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (events.isEmpty) _EmptyState(message: 'No activity yet.'),
-          for (final RaikoActivityInfo event in events)
-            _ActivityRow(event: event),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.event});
-
-  final RaikoActivityInfo event;
-
-  @override
-  Widget build(BuildContext context) {
-    final IconData icon;
-    final Color color;
-    switch (event.type) {
-      case 'agent.register':
-        icon = Icons.laptop_windows_rounded;
-        color = RaikoColors.success;
-      case 'device.register':
-        icon = Icons.phone_android_rounded;
-        color = RaikoColors.accentStrong;
-      case 'heartbeat':
-        icon = Icons.favorite_rounded;
-        color = RaikoColors.textMuted;
-      case 'command.send':
-        icon = Icons.send_rounded;
-        color = RaikoColors.accent;
-      default:
-        icon = Icons.circle_outlined;
-        color = RaikoColors.textMuted;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 16),
-          ),
+          Expanded(child: Text(entry.text)),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.detail,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '${event.type} \u2022 ${event.actorId}',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
-                ),
-              ],
-            ),
-          ),
           Text(
-            formatTimeAgo(event.createdAt),
+            formatTimestamp(entry.at),
             style: Theme.of(
               context,
-            ).textTheme.labelSmall?.copyWith(color: RaikoColors.textMuted),
+            ).textTheme.bodySmall?.copyWith(color: RaikoColors.textMuted),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Center(
-        child: Text(
-          message,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: RaikoColors.textMuted),
-        ),
       ),
     );
   }

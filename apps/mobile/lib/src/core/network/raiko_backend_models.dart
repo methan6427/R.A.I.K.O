@@ -74,6 +74,8 @@ class RaikoAgentInfo {
   final String lastSeenAt;
   final List<String> supportedCommands;
 
+  bool get isOn => status == 'online';
+
   factory RaikoAgentInfo.fromJson(Map<String, dynamic> json) {
     return RaikoAgentInfo(
       id: json['id'] as String? ?? 'unknown-agent',
@@ -151,6 +153,7 @@ class RaikoCommandInfo {
 class RaikoCommandResult {
   const RaikoCommandResult({
     required this.commandId,
+    required this.agentId,
     required this.action,
     required this.status,
     required this.output,
@@ -158,6 +161,9 @@ class RaikoCommandResult {
   });
 
   final String commandId;
+
+  /// The PC that ran it.
+  final String agentId;
   final String action;
   final String status;
   final String output;

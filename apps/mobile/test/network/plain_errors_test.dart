@@ -29,15 +29,15 @@ Future<HttpServer> serve(
   return server;
 }
 
-RaikoWsClient clientFor(HttpServer server) => RaikoWsClient(
+RaikoWsClient clientFor(HttpServer server) => clientOn(server.port);
+
+RaikoWsClient clientOn(int port) => RaikoWsClient(
   deviceId: 'phone',
   deviceName: 'Phone',
   platform: 'android',
   kind: 'mobile',
-  initialConfig: RaikoBackendConfig.defaults.copyWith(
-    baseHttpUrl: 'http://127.0.0.1:${server.port}',
-    authToken: 'raiko-dev',
-  ),
+  server: RaikoBackendConfig.tryParse('http://127.0.0.1:$port')!,
+  readSession: () async => 'alice-jwt',
 );
 
 void main() {
@@ -62,9 +62,9 @@ void main() {
       http.ClientException('Connection closed'): unreachableServer,
       TimeoutException('no answer'): tooSlow,
       const FormatException('Unexpected character'): unreadableReply,
-      const WebSocketException('not upgraded to websocket'):
-          "The server didn't accept the connection. Sign in again, or check "
-          'the token in Settings.',
+      const WebSocketException('not upgraded to websocket', 401): notSignedIn,
+      const WebSocketException('not upgraded to websocket', 502):
+          unreachableServer,
     };
     cases.forEach((error, expected) {
       expect(plainError(error), expected, reason: '$error');
@@ -135,15 +135,7 @@ void main() {
       final nowhere = await serve(200, {});
       final port = nowhere.port;
       await nowhere.close(force: true);
-      final offline = RaikoWsClient(
-        deviceId: 'phone',
-        deviceName: 'Phone',
-        platform: 'android',
-        kind: 'mobile',
-        initialConfig: RaikoBackendConfig.defaults.copyWith(
-          baseHttpUrl: 'http://127.0.0.1:$port',
-        ),
-      );
+      final offline = clientOn(port);
       try {
         await offline.loadDevices();
         expect(offline.lastError, unreachableServer);

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:raiko_mobile/src/core/config/raiko_backend_config.dart';
 import 'package:raiko_mobile/src/core/voice/raiko_intent_parser.dart';
 
 void main() {
@@ -10,7 +11,7 @@ void main() {
 
     test('dispose twice after initialize does not throw', () async {
       final parser = RaikoIntentParser();
-      await parser.initialize('http://localhost:8080', 'token');
+      parser.initialize(RaikoBackendConfig.defaults, () async => 'token');
       await parser.dispose();
       await expectLater(parser.dispose(), completes);
     });
@@ -20,7 +21,7 @@ void main() {
       await expectLater(
         parser.parse('turn off the pc', const ['pc'], 'Adam'),
         throwsA(
-          isA<Exception>().having(
+          isA<StateError>().having(
             (e) => e.toString(),
             'message',
             contains('initialize() was not called'),

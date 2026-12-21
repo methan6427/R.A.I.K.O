@@ -24,11 +24,9 @@ class RaikoHttpException implements Exception {
 }
 
 const unreachableServer =
-    "Can't reach the RAIKO server. Check the server address in Settings and "
-    'that the phone and the server are on the same network.';
-const notSignedIn =
-    "The server didn't accept your sign-in. Sign in again, or check the token "
-    'in Settings.';
+    "Can't reach the RAIKO server. Check your internet connection and try "
+    'again.';
+const notSignedIn = 'Your sign-in has ended. Sign in again.';
 const serverFailed =
     'Something went wrong on the RAIKO server. Try again in a moment.';
 const tooSlow = 'The RAIKO server took too long to answer. Try again.';
@@ -85,9 +83,9 @@ String plainError(Object error) {
   }
   if (error is TimeoutException) return tooSlow;
   if (error is WebSocketException) {
-    // A refused upgrade: most often a token or sign-in the server rejects.
-    return "The server didn't accept the connection. Sign in again, or check "
-        'the token in Settings.';
+    return error.httpStatusCode == HttpStatus.unauthorized
+        ? notSignedIn
+        : unreachableServer;
   }
   if (error is SocketException ||
       error is HandshakeException ||
@@ -98,8 +96,5 @@ String plainError(Object error) {
   if (error is FormatException) return unreadableReply;
   // Raised by the app itself with a message already meant for the user.
   if (error is StateError) return error.message;
-  if (error is ArgumentError) {
-    return "The server address in Settings isn't valid.";
-  }
   return 'Something went wrong. Try again.';
 }

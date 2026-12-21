@@ -282,19 +282,16 @@ graph TB
 
 ### Mobile App Highlights
 - Per-device persistent UUID (no hardcoded IDs)
-- Backend URL + auth token persisted via `shared_preferences`
+- Nothing to set up: sign in, then scan the QR code RAIKO shows on the PC
+- The sign-in is kept in the phone's secure storage (Keystore / Keychain) and renewed while in use
 - Auto-reconnect with exponential backoff and real-time `Connecting…` state
-- Snackbars surface connection errors and command results
-- Real-time WebSocket connection status with error details
-- Four-screen shell: Home (Dashboard), Devices, Activity, and Settings
+- Restart and shut down always ask first, by button and by voice
+- Results and problems in plain words; a PC that is off says so
+- Four screens: Home, PCs, Activity, and Settings
 - Floating voice relay button with voice modal and suggestion phrases
 
 ### Connection Management
-- Real-time WebSocket status indicator (connected/connecting/disconnected)
-- Color-coded status (green/yellow/red)
-- Connected agent count display
-- Last error message in settings panel
-- One-click reconnect/retry button
+- The reason on Home while disconnected, with a Try again button
 - Full command history and activity log
 
 ## Voice Engine State Machine
@@ -423,10 +420,11 @@ Flutter apps and packages are managed in their own directories with the standard
 Build a release APK pointed at production:
 ```bash
 cd apps/mobile
-flutter build apk --release \
-  --dart-define=RAIKO_BASE_HTTP_URL=https://raiko.<your-domain> \
-  --dart-define=RAIKO_WEBSOCKET_URL=wss://raiko.<your-domain>/ws
+flutter build apk --release --dart-define=RAIKO_SERVER_URL=https://raiko.<your-domain>
 ```
+
+The address is built into the app, so the person who uses it fills in nothing. Developers can
+point an installed app at another server: long-press the name on the sign-in screen.
 
 ## Deployment
 

@@ -7,8 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:raiko_mobile/src/core/auth/auth_service.dart';
 import 'package:raiko_mobile/src/core/auth/storage_service.dart';
-import 'package:raiko_mobile/src/core/config/raiko_backend_config.dart';
-import 'package:raiko_mobile/src/core/network/raiko_ws_client.dart';
 import 'package:raiko_mobile/src/features/devices/device_claim_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -138,26 +136,4 @@ void main() {
       expect(jsonDecode(requests.single.body), {'code': 'ABCD-EF23'});
     },
   );
-
-  test('[SP04-C06] the phone connects as its account unless Settings has a '
-      'shared token', () {
-    RaikoWsClient clientWith(String sharedToken) => RaikoWsClient(
-      deviceId: 'phone',
-      deviceName: 'Phone',
-      platform: 'android',
-      kind: 'mobile',
-      initialConfig: RaikoBackendConfig.defaults.copyWith(
-        authToken: sharedToken,
-      ),
-    );
-
-    final account = clientWith('')..useSessionToken('alice-jwt');
-    expect(account.connectionToken, 'alice-jwt');
-
-    final operator = clientWith('raiko-dev')..useSessionToken('alice-jwt');
-    expect(operator.connectionToken, 'raiko-dev');
-
-    account.useSessionToken(null);
-    expect(account.connectionToken, '');
-  });
 }

@@ -32,7 +32,9 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
   @override
   void initState() {
     super.initState();
-    _textController = TextEditingController();
+    // Send becomes available as soon as something is typed.
+    _textController = TextEditingController()
+      ..addListener(() => setState(() {}));
     widget.voiceEngine.addListener(_onVoiceStateChanged);
   }
 
@@ -56,20 +58,15 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
     if (text.isEmpty) return;
 
     _textController.clear();
-    try {
-      await widget.voiceEngine.processTextCommand(text);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
-    }
+    await widget.voiceEngine.processTextCommand(text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isIdle = widget.voiceEngine.state == RaikoVoiceState.idle;
+    // After an error the person can try again at once.
+    final isIdle =
+        widget.voiceEngine.state == RaikoVoiceState.idle ||
+        widget.voiceEngine.state == RaikoVoiceState.error;
 
     return Container(
       decoration: BoxDecoration(
@@ -118,7 +115,7 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Voice Relay',
+                              'Voice',
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w700,
@@ -127,13 +124,13 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                             ),
                             if (widget.voiceEngine.lastError != null)
                               Text(
-                                'Error: ${widget.voiceEngine.lastError}',
+                                widget.voiceEngine.lastError!,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: RaikoColors.danger),
                               )
                             else
                               Text(
-                                'Control your agents with voice or text',
+                                'Say or type what your PC should do',
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       color: RaikoColors.textSecondary,
@@ -232,7 +229,7 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                     TextField(
                       controller: _textController,
                       decoration: InputDecoration(
-                        hintText: 'Type a command...',
+                        hintText: 'For example: lock the PC',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(color: RaikoColors.border),
@@ -257,7 +254,7 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                       children: [
                         Expanded(
                           child: RaikoButton(
-                            label: 'Start Voice',
+                            label: 'Speak',
                             icon: Icons.mic_rounded,
                             onPressed:
                                 (widget.client.selectedAgentId.isEmpty ||
@@ -286,7 +283,7 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                     ),
                     const SizedBox(height: 12),
                     RaikoButton(
-                      label: 'Remote Desktop',
+                      label: 'Remote desktop',
                       icon: Icons.desktop_mac_rounded,
                       isSecondary: true,
                       onPressed: widget.voiceEngine.isInitialized
@@ -309,8 +306,8 @@ class _VoiceRelayModalState extends State<VoiceRelayModal> {
                       runSpacing: 8,
                       children: [
                         _SuggestionChip(label: '"Lock the PC"'),
-                        _SuggestionChip(label: '"Restart my workstation"'),
-                        _SuggestionChip(label: '"Put desktop to sleep"'),
+                        _SuggestionChip(label: '"Restart my laptop"'),
+                        _SuggestionChip(label: '"Put my PC to sleep"'),
                       ],
                     ),
                   ] else ...[

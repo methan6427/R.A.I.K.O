@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:raiko_mobile/src/core/auth/auth_service.dart';
 import 'package:raiko_mobile/src/core/auth/storage_service.dart';
+import 'package:raiko_mobile/src/core/network/plain_errors.dart';
+import 'package:raiko_mobile/src/core/settings/raiko_settings_store.dart';
 import 'package:raiko_mobile/src/features/auth/auth_gate.dart';
 import 'package:raiko_mobile/src/features/auth/login_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -163,6 +165,8 @@ void main() {
       await tester.pumpWidget(gate(AuthService(client: backend.client)));
       await tester.pumpAndSettle();
 
+      // The server failed to renew the session, which doesn't end it.
+      expect(backend.requests.single.url.path, '/auth/refresh');
       expect(find.text('Signed in: sign out'), findsOneWidget);
       expect(find.byType(LoginScreen), findsNothing);
 
@@ -175,7 +179,89 @@ void main() {
         await const FlutterSecureStorage().read(key: 'other_app_value'),
         'kept',
       );
-      expect(backend.requests, isEmpty);
+      expect(backend.requests, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    '[SP04-C11] the session is renewed on start, and only the server ends it',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        StorageService.jwtKey: 'old-jwt',
+      });
+      var answer = json(200, {
+        'jwt': 'new-jwt',
+        'userId': 'u1',
+        'email': 'user@raiko.local',
+        'isAdmin': false,
+      });
+      var reachable = true;
+      final backend = FakeBackend((_) async {
+        if (!reachable) throw http.ClientException('Connection refused');
+        return answer;
+      });
+      Future<void> open() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(gate(AuthService(client: backend.client)));
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      expect(
+        backend.requests.single.headers['Authorization'],
+        'Bearer old-jwt',
+      );
+      expect(await storedJwt(), 'new-jwt');
+      expect(find.text('Signed in: sign out'), findsOneWidget);
+
+      reachable = false;
+      await open();
+      expect(find.text('Signed in: sign out'), findsOneWidget);
+      expect(await storedJwt(), 'new-jwt');
+
+      reachable = true;
+      answer = json(401, {'error': 'Unauthorized'});
+      await open();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text(notSignedIn), findsOneWidget);
+      expect(await storedJwt(), isNull);
+    },
+  );
+
+  testWidgets(
+    '[SP04-C11] sign-in shows no server address; a long press on the name does',
+    (tester) async {
+      final settings = RaikoSettingsStore.wrap(
+        await SharedPreferences.getInstance(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LoginScreen(
+            auth: AuthService(),
+            settings: settings,
+            onLoggedIn: () {},
+          ),
+        ),
+      );
+      expect(find.byType(TextFormField), findsNWidgets(2));
+      expect(find.textContaining('http'), findsNothing);
+
+      await tester.longPress(find.text('R.A.I.K.O'));
+      await tester.pumpAndSettle();
+      final address = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(address, 'nonsense');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(find.text("That isn't a web address."), findsOneWidget);
+
+      await tester.enterText(address, 'http://192.168.1.9:8080');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(settings.server.serverUrl, 'http://192.168.1.9:8080');
     },
   );
 }

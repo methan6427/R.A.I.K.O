@@ -117,9 +117,16 @@ jobs:
 
       - name: Build release APK
         working-directory: apps/mobile
+        env:
+          # The server the app connects to. Set it as a repository variable.
+          RAIKO_SERVER_URL: ${{ vars.RAIKO_SERVER_URL }}
         run: |
+          case "$RAIKO_SERVER_URL" in
+            https://*) ;;
+            *) echo "::error::Set the repository variable RAIKO_SERVER_URL to the server's https:// address. Without it the app has nothing to connect to."; exit 1 ;;
+          esac
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define="RAIKO_SERVER_URL=$RAIKO_SERVER_URL"
 
       # A wrong keystore in the secrets would build fine and only fail on the phone, as
       # "App not installed". The certificate is public, so its SHA-256 is kept in the repo.

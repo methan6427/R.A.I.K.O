@@ -12,6 +12,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('R.A.I.K.O'), findsOneWidget);
-    expect(find.text('Remote Kernel Operator'), findsOneWidget);
+    expect(find.text('Control your PCs from your phone.'), findsOneWidget);
   });
 }

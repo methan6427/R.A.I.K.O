@@ -1,54 +1,45 @@
+/// Where the RAIKO server is. It is built into the app
+/// (`--dart-define=RAIKO_SERVER_URL=https://...`), so nobody types it.
 class RaikoBackendConfig {
-  const RaikoBackendConfig({
-    required this.baseHttpUrl,
-    required this.websocketUrl,
-    required this.authToken,
-  });
+  const RaikoBackendConfig._(this.serverUrl);
 
-  static const RaikoBackendConfig defaults = RaikoBackendConfig(
-    baseHttpUrl: String.fromEnvironment(
-      'RAIKO_BASE_HTTP_URL',
-      defaultValue: 'http://10.0.2.2:8080',
-    ),
-    websocketUrl: String.fromEnvironment(
-      'RAIKO_WEBSOCKET_URL',
-      defaultValue: 'ws://10.0.2.2:8080/ws',
-    ),
-    authToken: String.fromEnvironment(
-      'RAIKO_AUTH_TOKEN',
-      defaultValue: 'raiko-dev',
-    ),
-  );
-
-  final String baseHttpUrl;
-  final String websocketUrl;
-  final String authToken;
-
-  RaikoBackendConfig copyWith({
-    String? baseHttpUrl,
-    String? websocketUrl,
-    String? authToken,
-  }) {
-    return RaikoBackendConfig(
-      baseHttpUrl: _normalizeHttpUrl(baseHttpUrl ?? this.baseHttpUrl),
-      websocketUrl: _normalizeWebsocketUrl(websocketUrl ?? this.websocketUrl),
-      authToken: (authToken ?? this.authToken).trim(),
+  /// The server for [address], or null when it isn't a web address. A server
+  /// outside the local network is always reached over https, because the
+  /// sign-in goes with every request.
+  static RaikoBackendConfig? tryParse(String address) {
+    final uri = Uri.tryParse(address.trim());
+    if (uri == null ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+    final scheme = _isLocal(uri.host) ? uri.scheme : 'https';
+    return RaikoBackendConfig._(
+      Uri(
+        scheme: scheme,
+        host: uri.host,
+        port: uri.hasPort ? uri.port : null,
+      ).toString(),
     );
   }
 
-  static String _normalizeHttpUrl(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      return defaults.baseHttpUrl;
-    }
+  static const _builtIn = String.fromEnvironment('RAIKO_SERVER_URL');
 
-    return trimmed.endsWith('/')
-        ? trimmed.substring(0, trimmed.length - 1)
-        : trimmed;
-  }
+  /// The server this build was made for; without one, a backend running on
+  /// the computer that hosts the Android emulator.
+  static final RaikoBackendConfig defaults =
+      tryParse(_builtIn) ?? const RaikoBackendConfig._('http://10.0.2.2:8080');
 
-  static String _normalizeWebsocketUrl(String value) {
-    final trimmed = value.trim();
-    return trimmed.isEmpty ? defaults.websocketUrl : trimmed;
-  }
+  /// Without a slash at the end.
+  final String serverUrl;
+
+  String get websocketUrl =>
+      '${serverUrl.replaceFirst(RegExp('^http'), 'ws')}/ws';
+
+  static bool _isLocal(String host) =>
+      host == 'localhost' ||
+      host.endsWith('.local') ||
+      RegExp(
+        r'^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\.[\d.]+$',
+      ).hasMatch(host);
 }

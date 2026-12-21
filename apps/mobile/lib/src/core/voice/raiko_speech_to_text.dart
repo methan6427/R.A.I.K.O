@@ -8,6 +8,7 @@ class RaikoSpeechToText {
   bool _isInitialized = false;
   bool _isListening = false;
   String _currentTranscription = '';
+  Completer<void>? _finished;
 
   RaikoSpeechToText() {
     _speechToText = SpeechToText();
@@ -20,11 +21,10 @@ class RaikoSpeechToText {
       if (_isInitialized) return;
 
       final available = await _speechToText.initialize(
-        onError: (error) {
-          throw Exception('STT Error: ${error.errorMsg}');
-        },
+        onError: (_) => _finish(),
+        // 'done' comes after the last words.
         onStatus: (status) {
-          // Status updates: listening, notListening, done, etc.
+          if (status == 'done') _finish();
         },
       );
 
@@ -37,6 +37,11 @@ class RaikoSpeechToText {
       _isInitialized = false;
       throw Exception('Failed to initialize STT: $e');
     }
+  }
+
+  void _finish() {
+    final finished = _finished;
+    if (finished != null && !finished.isCompleted) finished.complete();
   }
 
   /// Record and transcribe audio using device microphone
@@ -55,6 +60,7 @@ class RaikoSpeechToText {
 
       _isListening = true;
       _currentTranscription = '';
+      final finished = _finished = Completer<void>();
 
       // Listen for speech with device microphone
       await _speechToText.listen(
@@ -66,8 +72,11 @@ class RaikoSpeechToText {
         localeId: 'en_US',
       );
 
-      // Wait for listening to complete
-      await Future.delayed(recordingDuration + const Duration(seconds: 1));
+      // Until the person stops talking, or the time is up.
+      await finished.future.timeout(
+        recordingDuration + const Duration(seconds: 1),
+        onTimeout: () {},
+      );
 
       _isListening = false;
       final result = _currentTranscription;

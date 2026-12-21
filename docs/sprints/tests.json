@@ -186,10 +186,6 @@
         "name": "a used or expired code shows the server's reason and stays"
       },
       {
-        "file": "apps/mobile/test/devices/device_claim_test.dart",
-        "name": "the phone connects as its account unless Settings has a"
-      },
-      {
         "file": "scripts/test/agent-claim.test.mjs",
         "name": "the QR code carries the one-time code and nothing else"
       },
@@ -328,6 +324,64 @@
       {
         "file": "scripts/test/agent-setup.test.mjs",
         "name": "the wake-up address is that of a real network card"
+      }
+    ],
+    "SP04-C11": [
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "the session is renewed on start, and only the server ends it"
+      },
+      {
+        "file": "apps/mobile/test/auth/auth_flow_test.dart",
+        "name": "sign-in shows no server address; a long press on the name does"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "Settings asks for no address and no token"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "opening the app does not ask for the microphone"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "with no PC yet, the app shows how to add one"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "lock runs at once; restart and shut down ask first"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "a PC that is off says so and gets no commands"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "a PC is removed only after asking"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "results, lost connections and an ended sign-in are"
+      },
+      {
+        "file": "apps/mobile/test/dashboard/dashboard_test.dart",
+        "name": "Activity shows commands and PCs, not heartbeats"
+      },
+      {
+        "file": "apps/mobile/test/network/connection_test.dart",
+        "name": "a server address is http or https, and https when it is"
+      },
+      {
+        "file": "apps/mobile/test/network/connection_test.dart",
+        "name": "the addresses and token typed into older versions are"
+      },
+      {
+        "file": "apps/mobile/test/network/connection_test.dart",
+        "name": "the phone connects with its own sign-in, sent as a header,"
+      },
+      {
+        "file": "apps/mobile/test/network/connection_test.dart",
+        "name": "a failed connection is tried again, a refused sign-in is"
       }
     ],
     "SP05-C01": [
